@@ -6,7 +6,7 @@ updates:
       interval: monthly
     groups:
       actions:
-        patterns: ["*"]
+        patterns: ['*']
   # Security fixes only, as ONE pull request per month-or-alert instead of one per package.
   # open-pull-requests-limit: 0 turns routine version bumps off; security updates still come.
   - package-ecosystem: npm
@@ -17,4 +17,4 @@ updates:
     groups:
       security:
         applies-to: security-updates
-        patterns: ["*"]
+        patterns: ['*']
