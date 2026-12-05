@@ -43,7 +43,7 @@ function unread(ids: readonly string[], over: Partial<PricedBudget> = {}): Price
 describe('the Lifestyle card', () => {
 	it('leads with the month, keeps break-even to a meta line and links both ways in', () => {
 		const c = card(summary(budget('larkspur')));
-		expect(text(c, '[data-burn]')).toBe('$42,581 a month');
+		expect(text(c, '[data-burn]')).toBe('$42,594 a month');
 		expect(text(c, '[data-break-even]')).toMatch(/^To break even: \$[\d,]+ a year before tax$/);
 		expect(c.querySelector('[data-break-even]')?.getAttribute('data-text-role')).toBe('meta');
 		expect(c.querySelector('a[data-burn]')?.getAttribute('href')).toBe('/cost/larkspur');
@@ -70,7 +70,7 @@ describe('the Lifestyle card', () => {
 		expect(c.querySelector('[data-classes]')).toBeNull();
 		// The month is stated once, in the hero: the receipt's foot counts its lines (COSTX1).
 		expect(text(c, '[data-receipt-total] [data-tally]')).toBe('40 lines');
-		expect(c.textContent!.split('$42,581').length - 1).toBe(1);
+		expect(c.textContent!.split('$42,594').length - 1).toBe(1);
 	});
 
 	it('shows Ross’s mortgage at $0 with its note, and no other note', async () => {

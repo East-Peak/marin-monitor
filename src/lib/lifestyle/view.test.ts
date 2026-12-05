@@ -282,8 +282,8 @@ describe('the receipt', () => {
 	});
 
 	it('a stale signature line stays priced and says stale', () => {
-		// Rivian's cited offer ended 2026-11-02: the lease reads stale after it, still priced.
-		const b = priceSheet(sheet('larkspur'), reads(), new Date('2026-11-03T18:00:00.000Z'));
+		// Rivian's cited offer ends 2026-12-31: the lease reads stale after it, still priced.
+		const b = priceSheet(sheet('larkspur'), reads(), new Date('2027-01-02T18:00:00.000Z'));
 		const lease = householdSummary(b, sheet('larkspur')).receipt.find(
 			(l) => l.id === 'larkspur.car.rivian.lease'
 		)!;

@@ -49,7 +49,7 @@ A checklist of all hardcoded values that need periodic updating. Run through thi
 **File:** `src/lib/lifestyle/sources.ts` (`ikon.adult`, cited by hand). The scrape stopped 2026-11-13: Alterra's web terms bar bots and scraping.
 
 - Check by hand: ikonpass.com/en/shop-passes for new season pricing (recheck every 60 days)
-- Current: Adult $1,449 (read 2026-09-29), Child $499
+- Current: Adult $1,529 (read 2026-12-04), Child $499 and Young Adult $1,129 (read 2026-12-04)
 
 ### September: Census Income Data
 

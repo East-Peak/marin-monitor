@@ -86,7 +86,7 @@ const APPROVED: Record<string, Record<string, number>> = {
 		'help.nanny': 3951.71,
 		'help.cleaner': 238.33,
 		'well.pilates': 189,
-		'travel.ikon': 324.67,
+		'travel.ikon': 338,
 		'travel.skiweek': 483.33,
 		'travel.summer': 1000,
 		'belong.kqed': 8,
@@ -116,7 +116,7 @@ const APPROVED: Record<string, Record<string, number>> = {
 		'car.modelY.ins': 203.33,
 		'car.modelY.maint': 42,
 		'food.groceries': 1785.2,
-		'food.clean': 264.74,
+		'food.clean': 267.14,
 		'food.coffee': 260,
 		'food.dining': 750,
 		'kids.foundation': 266.67,
@@ -129,7 +129,7 @@ const APPROVED: Record<string, Record<string, number>> = {
 		'well.therapy': 1430,
 		'well.fm': 458.33,
 		'well.retreat': 268,
-		'travel.ikon': 324.67,
+		'travel.ikon': 338,
 		'travel.skiweek': 350,
 		'travel.wellness': 1166.67,
 		'belong.kqed': 83.33,
@@ -169,7 +169,7 @@ const APPROVED: Record<string, Record<string, number>> = {
 		'help.manager': 9988.54,
 		'well.tennis': 520,
 		'well.physio': 350,
-		'travel.ikon': 429.67,
+		'travel.ikon': 443,
 		'travel.cabin': 2192.3,
 		'travel.xmas': 2500,
 		'belong.club': 1800,
@@ -196,18 +196,18 @@ const APPROVED: Record<string, Record<string, number>> = {
  */
 const TOTALS = {
 	larkspur: {
-		burn: 42584.9,
-		breakEven: 903273,
+		burn: 42598.23,
+		breakEven: 903611,
 		within: 2,
 		personaOnly: 0.117
 	},
 	millvalley: {
-		burn: 27132.27,
-		breakEven: 547295,
+		burn: 27148,
+		breakEven: 547645,
 		within: 50,
 		personaOnly: 0.241
 	},
-	ross: { burn: 63817.36, breakEven: 1395321, within: 2, personaOnly: 0.306 }
+	ross: { burn: 63830.69, breakEven: 1395668, within: 2, personaOnly: 0.306 }
 } as const;
 
 const priced = (id: string) => priceSheet(SHEETS.find((s) => s.id === id)!, reads, NOW);

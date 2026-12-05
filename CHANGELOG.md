@@ -4,6 +4,17 @@ All notable changes to Marin Monitor are documented here.
 
 ---
 
+## 2026-12-04
+
+### Changed — Cost sheets: Ikon, Oatly and the Rivian offer window
+
+- **Ikon adult pass $1,449 to $1,529** (ikonpass.com, read by hand 2026-12-04); young adult ($1,129) and child ($499) unchanged, rechecked. The ski line rises $13.33 a month in all three households.
+- **Oatly 64 oz $6.49 to $6.79** (Good Eggs, 2026-12-04). Mill Valley's clean extras rise $2.40 a month.
+- **Rivian lease offer window is now 2026-12-01 to 2026-12-31**, checked 2026-12-04; the figures ($1,209 a month, $9,104 due at signing) are unchanged.
+- Monthly burn: Larkspur $42,584.90 to $42,598.23, Mill Valley $27,132.27 to $27,148.00, Ross $63,817.36 to $63,830.69.
+
+---
+
 ## 2026-11-21
 
 ### Added — Cost exploration: `/cost`, a readable CPI chart, a lighter household page (COSTX1)

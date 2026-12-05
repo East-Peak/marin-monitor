@@ -19,7 +19,7 @@ const good: RivianOffer = {
 };
 
 describe('one dated record per Rivian offer, every part from the one offer', () => {
-	it('the record on file is valid, and is the example offer that ended 2026-11-02', () => {
+	it('the record on file is valid, and is the December example offer, to 2026-12-31', () => {
 		expect(validateRivianOffer(RIVIAN_OFFER)).toEqual([]);
 		expect(RIVIAN_OFFER.disclosure).toMatch(/due at signing includes .*first month's payment/);
 		expect(RIVIAN_OFFER).toMatchObject({
@@ -27,8 +27,8 @@ describe('one dated record per Rivian offer, every part from the one offer', () 
 			dueAtSigning: 9104,
 			dueIncludesFirstPayment: true,
 			termMonths: 36,
-			validUntil: '2026-11-02',
-			checkedAt: '2026-11-14',
+			validUntil: '2026-12-31',
+			checkedAt: '2026-12-04',
 			url: 'https://rivian.com/r1s'
 		});
 	});
@@ -80,9 +80,15 @@ describe('one dated record per Rivian offer, every part from the one offer', () 
 			expect.arrayContaining([expect.stringMatching(/first payment/)])
 		);
 		// Only the legacy record, read after its own offer had ended, may leave it unsaid.
-		const unsaid = { ...RIVIAN_OFFER, dueIncludesFirstPayment: null };
+		const unsaid = {
+			...RIVIAN_OFFER,
+			dueIncludesFirstPayment: null,
+			validUntil: '2026-11-02',
+			checkedAt: '2026-11-14'
+		};
 		expect(validateRivianOffer(unsaid)).toEqual([]);
 		expect(validateRivianOffer({ ...unsaid, checkedAt: '2026-11-01' })).not.toEqual([]);
+		expect(validateRivianOffer({ ...RIVIAN_OFFER, dueIncludesFirstPayment: null })).not.toEqual([]);
 		// The record on file now says it, so its scope no longer carries the caveat.
 		expect(CITED['rivian.dueAtSigning'].scope).not.toMatch(/first-payment inclusion not stated/);
 	});
@@ -106,19 +112,19 @@ describe('one dated record per Rivian offer, every part from the one offer', () 
 
 describe('the sheet reads the record, and its end is enforced at read time', () => {
 	it('the cited Rivian figures are the record’s, with its end and no change to the maths', () => {
-		expect(CITED['rivian.lease']).toMatchObject({ figure: 1209, validUntil: '2026-11-02' });
+		expect(CITED['rivian.lease']).toMatchObject({ figure: 1209, validUntil: '2026-12-31' });
 		// $9,104 is stated due at signing; $1,209 of it is the first payment the sheet charges monthly.
-		expect(CITED['rivian.dueAtSigning']).toMatchObject({ figure: 7895, validUntil: '2026-11-02' });
+		expect(CITED['rivian.dueAtSigning']).toMatchObject({ figure: 7895, validUntil: '2026-12-31' });
 		expect(rivianSheetDue(RIVIAN_OFFER)).toBe(9104 - 1209);
 	});
 
 	it('an ended offer reads stale, with the figure kept, never fresh', () => {
 		const spec = { class: 'cited', cite: 'rivian.lease' } as const;
-		const priced = priceInput('pay', spec, {} as LiveReads, new Date('2026-11-13T12:00:00Z'));
+		const priced = priceInput('pay', spec, {} as LiveReads, new Date('2027-01-02T12:00:00Z'));
 		expect(priced).toMatchObject({
 			availability: 'stale',
 			value: 1209,
-			reason: 'past 2026-11-02'
+			reason: 'past 2026-12-31'
 		});
 	});
 
@@ -143,21 +149,21 @@ describe('the sheet reads the record, and its end is enforced at read time', () 
 		b.lines.find((l) => l.id === 'larkspur.car.rivian.lease')!;
 
 	it('a stored budget priced while the offer ran reads stale once its end passes, with no producer run', () => {
-		// Priced Nov 1, when the offer still ran; read Nov 3, after it ended.
-		const stored = priceSheet(larkspur, reads, new Date('2026-11-01T14:30:00Z'));
+		// Priced Dec 30, when the offer still ran; read Jan 2, after it ended.
+		const stored = priceSheet(larkspur, reads, new Date('2026-12-30T14:30:00Z'));
 		expect(lease(stored).availability).toBe('ok');
-		const [read] = withOfferEnds([stored], SHEETS, new Date('2026-11-03T08:00:00Z'));
+		const [read] = withOfferEnds([stored], SHEETS, new Date('2027-01-02T08:00:00Z'));
 		expect(lease(read)).toMatchObject({ availability: 'stale' });
 		expect(lease(read).monthly).toBe(lease(stored).monthly);
 		expect(lease(read).inputs.find((i) => i.name === 'pay')).toMatchObject({
 			availability: 'stale',
-			reason: 'past 2026-11-02'
+			reason: 'past 2026-12-31'
 		});
 	});
 
 	it('a cached page is capped at the offer’s end', () => {
-		const stored = priceSheet(larkspur, reads, new Date('2026-11-01T14:30:00Z'));
-		const near = new Date('2026-11-02T23:55:00.000Z');
+		const stored = priceSheet(larkspur, reads, new Date('2026-12-30T14:30:00Z'));
+		const near = new Date('2026-12-31T23:55:00.000Z');
 		expect(offerCacheControl([stored], near, 600, 3600)).toBe(
 			'public, s-maxage=299, stale-while-revalidate=0'
 		);

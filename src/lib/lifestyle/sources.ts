@@ -203,7 +203,7 @@ export const CITED = {
 	'goodEggs.oatly': shelf(
 		'https://www.goodeggs.com/oatlysfbay/original-oat-milk/5bb7ca3121cc66000f5492b4',
 		'Oatly Original Oatmilk, 64 fl oz, Good Eggs (SF Bay delivery)'
-	)(6.49, 'oat milk, 64 fl oz'),
+	)(6.79, 'oat milk, 64 fl oz', { period: 'shelf price, 2026-12-04', checkedAt: '2026-12-04' }),
 	'silverOak.alexanderValley': shelf(
 		'https://silveroak.com/products/2022-alexander-valley-cabernet-sauvignon-750ml',
 		'Silver Oak 2022 Alexander Valley Cabernet Sauvignon, 750 ml, silveroak.com'
@@ -322,14 +322,14 @@ export const CITED = {
 	'dmv.evRoadFee': dmv(121, 'road improvement fee (zero-emission)'),
 
 	// Travel, belonging, giving, business
-	// Read by hand on Ikon's page (2026-09-29): the scrape stopped, Alterra's web terms bar bots and scraping.
-	'ikon.adult': ikon(1449, 'adult', {
-		checkedAt: '2026-09-29',
+	// Read by hand on Ikon's page (2026-12-04): the scrape stopped, Alterra's web terms bar bots and scraping.
+	'ikon.adult': ikon(1529, 'adult', {
+		checkedAt: '2026-12-04',
 		recheckDays: 60,
-		period: '2026-27 season, adult, last read 2026-09-29'
+		period: '2026-27 season, adult, last read 2026-12-04'
 	}),
-	'ikon.child': ikon(499, 'child 5-12'),
-	'ikon.youngAdult': ikon(1129, 'young adult 13-22'),
+	'ikon.child': ikon(499, 'child 5-12', { checkedAt: '2026-12-04' }),
+	'ikon.youngAdult': ikon(1129, 'young adult 13-22', { checkedAt: '2026-12-04' }),
 	'truckee.median': from({
 		url: 'https://resideline.com/blog/truckee-ca-housing-market',
 		period: '6 months to Sep 2026',
