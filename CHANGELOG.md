@@ -4,6 +4,12 @@ All notable changes to Marin Monitor are documented here.
 
 ---
 
+## 2026-12-06
+
+### Added — Link previews carry a picture
+
+- **A pasted link now shows a large card** (X, Messages, Slack): `static/share.jpg`, a 1200x630 shot of the home page (weather and tides), named by Open Graph and large-card tags on the home page, the map and the cost pages (`ShareTags.svelte`). Before, the card was text only. Raise `?v=` in `ShareTags.svelte` when the picture changes.
+
 ## 2026-12-04
 
 ### Changed — Cost sheets: Ikon, Oatly and the Rivian offer window

@@ -95,7 +95,10 @@ test.describe('one dashboard layout', () => {
 			expect(h.match(/<title>/g), `${path} titles`).toHaveLength(1);
 			expect(h.match(/name="description"/g), `${path} descriptions`).toHaveLength(1);
 			expect(h, path).toContain('property="og:title" content="Marin Monitor"');
-			expect(h, path).toContain('name="twitter:card" content="summary"');
+			expect(h, path).toContain('name="twitter:card" content="summary_large_image"');
+			expect(h, path).toContain(
+				'property="og:image" content="https://marinmonitor.com/share.jpg?v=1"'
+			);
 			expect(h, path).toMatch(/name="description" content="Everything happening in Marin County/);
 			expect(h, path).not.toContain('noindex');
 			expect(h.match(/rel="canonical"/g), `${path} canonicals`).toHaveLength(1);

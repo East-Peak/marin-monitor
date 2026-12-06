@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { afterNavigate } from '$app/navigation';
 	import '$lib/components/dashboard-v2/v2-tokens.css';
+	import ShareTags from '$lib/components/common/ShareTags.svelte';
 	import ClassChips from '$lib/components/lifestyle/ClassChips.svelte';
 	import MonthMap from '$lib/components/lifestyle/MonthMap.svelte';
 	import { PACIFIC } from '$lib/dashboard/pacific-time';
@@ -13,11 +14,14 @@
 		lineAnchor,
 		pricedSoFar,
 		SECTION_COLOR,
-		sourceLink
+		sourceLink,
+		townSlug
 	} from '$lib/lifestyle/view';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
+	const title = $derived(`${data.town} · What it takes to live here · Marin Monitor`);
+	const path = $derived(`/cost/${townSlug(data.town)}`);
 	const p = $derived(data.page);
 	const h = $derived(p?.summary ?? null);
 	/** Today's town median: context only, with its own provenance. */
@@ -74,8 +78,10 @@
 
 <svelte:window onhashchange={() => arrive(location.hash)} />
 
+<ShareTags {title} {path} />
+
 <svelte:head>
-	<title>{data.town} · What it takes to live here · Marin Monitor</title>
+	<title>{title}</title>
 </svelte:head>
 
 <div class="dash-v2 cost-page" data-layout="cost">

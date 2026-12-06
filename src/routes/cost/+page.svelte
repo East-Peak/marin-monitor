@@ -1,11 +1,14 @@
 <!-- /cost: the fictional households side by side on one shared dollar scale (COSTX1). -->
 <script lang="ts">
 	import '$lib/components/dashboard-v2/v2-tokens.css';
+	import ShareTags from '$lib/components/common/ShareTags.svelte';
 	import ClassChips from '$lib/components/lifestyle/ClassChips.svelte';
 	import { PACIFIC } from '$lib/dashboard/pacific-time';
 	import type { CompareCell } from '$lib/lifestyle/compare';
 	import { FICTION_LABEL, lineAnchor, SECTION_COLOR } from '$lib/lifestyle/view';
 	import type { PageData } from './$types';
+
+	const TITLE = 'Cost · What it takes to live here · Marin Monitor';
 
 	let { data }: { data: PageData } = $props();
 	const households = $derived(data.households);
@@ -43,8 +46,10 @@
 	const townOf = (id: string) => households.find((h) => h.id === id)!;
 </script>
 
+<ShareTags title={TITLE} path="/cost" />
+
 <svelte:head>
-	<title>Cost · What it takes to live here · Marin Monitor</title>
+	<title>{TITLE}</title>
 </svelte:head>
 
 <div class="dash-v2 cost-page" data-layout="cost-compare">

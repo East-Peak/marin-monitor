@@ -7,6 +7,7 @@
 	import { goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { get, readable, toStore } from 'svelte/store';
+	import ShareTags from '$lib/components/common/ShareTags.svelte';
 	import TownPicker from '$lib/components/layout/TownPicker.svelte';
 	import V2Map from './V2Map.svelte';
 	import LatestReporting from './LatestReporting.svelte';
@@ -132,6 +133,8 @@
 		};
 	});
 </script>
+
+<ShareTags title="Map · Marin Monitor" path="/map" />
 
 <svelte:head>
 	<title>Map · Marin Monitor</title>
