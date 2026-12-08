@@ -159,7 +159,7 @@ export function parseRangeRoverOffer(html) {
 	// The headline's own disclosure: one on the page, for the same model and term.
 	const disclosures = [
 		...text.matchAll(
-			/New (Range Rover Sport [A-Z0-9]+) with (\d+)-month lease is based on[\s\S]*?Customer must take new vehicle delivery from retailer stock by (\d{2})\/(\d{2})\/(\d{4})/g
+			/New (Range Rover Sport [A-Z0-9]+) with (\d+)-month lease is based on[\s\S]*?Customer must take new vehicle delivery from retailer stock by (\d{1,2})\/(\d{1,2})\/(\d{4})/g
 		)
 	];
 	if (disclosures.length === 0) throw new Error('Range Rover offer disclosure has no end date');
@@ -197,7 +197,7 @@ export function parseRangeRoverOffer(html) {
 		months,
 		dueAtSigning,
 		region: 'US',
-		validUntil: `${terms[5]}-${terms[3]}-${terms[4]}`
+		validUntil: `${terms[5]}-${terms[3].padStart(2, '0')}-${terms[4].padStart(2, '0')}`
 	};
 }
 

@@ -4,6 +4,12 @@ All notable changes to Marin Monitor are documented here.
 
 ---
 
+## 2026-12-07
+
+### Fixed — Range Rover lease read December's offer
+
+- **The lease job reads an end date written without leading zeros.** Land Rover wrote December's offer as "delivery … by 1/4/2027"; the parser accepted only `01/04/2027`, so the 12-07 run refused the page and the November offer (ended 11-30) stayed, turning `/api/health` 503 from 11-30. Same offer checks as before; the terms are unchanged ($999 × 24, $8,995 due at signing).
+
 ## 2026-12-06
 
 ### Added — Link previews carry a picture

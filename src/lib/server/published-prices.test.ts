@@ -117,6 +117,11 @@ describe('Range Rover Sport offers (one offer, all its parts)', () => {
 		).toThrow(/total/);
 	});
 
+	it('reads an end date written without leading zeros, as December 2026’s offer was', () => {
+		const december = html.replaceAll('by 11/02/2026', 'by 1/4/2027');
+		expect(parseRangeRoverOffer(december).validUntil).toBe('2027-01-04');
+	});
+
 	it('rejects an offer with no end date', () => {
 		expect(() => parseRangeRoverOffer(html.replaceAll(/by 11\/02\/2026/g, 'soon'))).toThrow(/end/);
 	});
