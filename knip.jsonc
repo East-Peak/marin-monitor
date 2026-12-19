@@ -10,12 +10,17 @@
 	// Residential syncs run from launchd through scripts/sync-runner.sh, which
 	// knip can't read (2026-09-29). Declared as entries so their imports are traced.
 	// The phone server's news seed runs from its webServer command (MOBILE1), also unseen.
-	"entry": ["scripts/sync-*.mjs", "tests/e2e/fixtures/phone-news.mjs"],
+	"entry": [
+		"scripts/sync-*.mjs",
+		"scripts/ensure-playwright-browser.mjs", // run by sync-runner.sh before Playwright syncs
+		"tests/e2e/fixtures/phone-news.mjs"
+	],
 	"ignore": [
 		// Confirmed FALSE POSITIVES — kept permanently (Codex-verified, see the
 		// 2026-07-03 deletion manifest). knip can't see their real callers:
 		"scripts/lib/activity-feed-helpers.d.mts", // .d.mts type companion for the used .mjs
 		"scripts/lib/strava-explore-helpers.d.mts", // .d.mts type companion for the used .mjs
+		"scripts/lib/playwright-browser.d.mts", // .d.mts type companion for the used .mjs
 		"scripts/scrape-proxy.mjs", // invoked by a LaunchAgent (com.marinmonitor.scrape-proxy)
 		".superpowers/**" // agent tool scratch, gitignored via its own nested .gitignore
 	],

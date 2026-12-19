@@ -104,6 +104,14 @@ describe('residential syncs on launchd', () => {
 		expect(runner).toMatch(/kill -TERM "\$pid"/);
 	});
 
+	it('repairs a missing Playwright browser before any job that uses one', () => {
+		// 2026-12-14: a pruned shared browser cache silently broke both coffee syncs.
+		expect(runner).toMatch(
+			/grep -q playwright "scripts\/sync-\$\{JOB\}\.mjs"[\s\S]*node scripts\/ensure-playwright-browser\.mjs[\s\S]*run_with_timeout \d+ node scripts\/sync-\$\{JOB\}\.mjs/
+		);
+		expect(existsSync(join(ROOT, 'scripts/ensure-playwright-browser.mjs'))).toBe(true);
+	});
+
 	it('fails loudly when .env.local has no blob token', () => {
 		expect(runner).toMatch(
 			/\[\[ -n "\$BLOB_READ_WRITE_TOKEN" \]\] \|\| \{ echo .*BLOB_READ_WRITE_TOKEN.*; exit 1; \}/
