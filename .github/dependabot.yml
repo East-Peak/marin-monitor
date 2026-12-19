@@ -1,7 +1,3 @@
-# Monthly, grouped updates for GitHub Actions only.
-# The workflows pin actions to exact commits, and Dependabot raises no security
-# alert for commit-pinned actions, so this is how they stay current.
-# App dependencies get security updates only (repo setting); no version bumps.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -10,4 +6,15 @@ updates:
       interval: monthly
     groups:
       actions:
+        patterns: ['*']
+  # Security fixes only, as ONE pull request per month-or-alert instead of one per package.
+  # open-pull-requests-limit: 0 turns routine version bumps off; security updates still come.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
         patterns: ['*']
