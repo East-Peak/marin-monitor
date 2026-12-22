@@ -60,7 +60,7 @@ jobs:
       - name: Build
         run: npm run build
 
-      # Fails in about a minute when a map is blank, before the ten-minute phone specs start.
+      # Fails in two to three minutes when a map is blank, before the ten-minute phone specs start.
       - name: Maps draw
         run: npx playwright test --project=map-draws --retries=1
 
