@@ -6,8 +6,8 @@
  */
 import { BlobNotFoundError, head } from '@vercel/blob';
 import { env } from '$env/dynamic/private';
-import { fetchWithTimeout } from '$lib/server/fetch-utils';
 
+/** For the whole download, body included. */
 const TIMEOUT_MS = 8000;
 
 /** The stored JSON, or null when there is no such file. */
@@ -20,11 +20,10 @@ export async function readStoredJson<T>(key: string): Promise<T | null> {
 		if (err instanceof BlobNotFoundError) return null;
 		throw new Error(`${key}: storage lookup failed`, { cause: err });
 	}
-	const response = await fetchWithTimeout(
-		downloadUrl,
-		{ headers: { Authorization: `Bearer ${token}` } },
-		TIMEOUT_MS
-	);
+	const response = await fetch(downloadUrl, {
+		headers: { Authorization: `Bearer ${token}` },
+		signal: AbortSignal.timeout(TIMEOUT_MS)
+	});
 	if (!response.ok) throw new Error(`${key}: storage answered ${response.status}`);
 	const stored = (await response.json()) as T | null;
 	if (stored === null) throw new Error(`${key}: stored JSON is null`);

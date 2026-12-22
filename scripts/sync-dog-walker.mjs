@@ -169,9 +169,6 @@ async function main() {
 	const start = Date.now();
 	console.log('[sync-dog-walker] Starting...');
 
-	// First, so an unreadable history stops the run before anything else happens.
-	const existing = await readStored(BLOB_KEY, token);
-
 	const walkerPrices = await scrapeDogWalkerRates();
 	if (walkerPrices.length === 0) throw new Error('No walker prices on the page');
 
@@ -189,6 +186,9 @@ async function main() {
 	const walksPerWeek = 3;
 	const weeksPerMonth = 4.3;
 	const monthlyAt3xWeek = Math.round(medianWalkPrice * walksPerWeek * weeksPerMonth);
+
+	// Read just before the write, so a run that finished meanwhile keeps its entry.
+	const existing = await readStored(BLOB_KEY, token);
 
 	// "The Dog" monthly (walks + grooming + food + vet amortized)
 	// Dog walker component only — the static item covers the full dog cost

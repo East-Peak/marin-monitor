@@ -177,9 +177,6 @@ async function main() {
 	const start = Date.now();
 	console.log('[sync-camp-prices] Starting...');
 
-	// First, so an unreadable history stops the run before anything else happens.
-	const existing = await readStored(BLOB_KEY, token);
-
 	// Try local files first (Mac mini), fall back to live site
 	let allPrices = [];
 	let source = 'unknown';
@@ -242,6 +239,9 @@ async function main() {
 		maxWeekly,
 		monthlyAmortized2Kids
 	});
+
+	// Read just before the write, so a run that finished meanwhile keeps its entry.
+	const existing = await readStored(BLOB_KEY, token);
 
 	// Append history
 	const history = [snapshot, ...existing.history].slice(0, MAX_HISTORY);

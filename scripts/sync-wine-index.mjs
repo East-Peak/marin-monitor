@@ -148,9 +148,6 @@ async function main() {
 	const start = Date.now();
 	console.log('[sync-wine-index] Starting...');
 
-	// First, so an unreadable history stops the run before anything else happens.
-	const existing = await readStored(BLOB_KEY, token);
-
 	// 1. Scrape all collections
 	const categorySnapshots = [];
 
@@ -205,7 +202,8 @@ async function main() {
 		silverOak
 	});
 
-	// 4. Write updated blob
+	// 4. Write updated blob, onto the history as it is now: another run may have finished meanwhile
+	const existing = await readStored(BLOB_KEY, token);
 	const history = [toHistoryEntry(snapshot), ...existing.history].slice(0, MAX_HISTORY);
 
 	const data = { current: snapshot, history };

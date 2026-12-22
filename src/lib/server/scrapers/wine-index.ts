@@ -22,7 +22,6 @@ import {
 	WINE_INDEX_COLLECTIONS,
 	WINE_LISTING_COLLECTIONS
 } from '$lib/config/wine';
-import { fetchWithTimeout } from '$lib/server/fetch-utils';
 import { withSuccessfulScrapeMetadata } from '$lib/server/scrape-metadata';
 
 // ---- Exported helpers (tested directly) ----
@@ -143,7 +142,7 @@ async function fetchCollectionProducts(collectionHandle: string): Promise<WinePr
 	const allProducts: WineProduct[] = [];
 
 	for (let page = 1; ; page++) {
-		const response = await fetchWithTimeout(
+		const response = await fetch(
 			`${PLUMPJACK_BASE_URL}/collections/${collectionHandle}/products.json?limit=${SHOPIFY_PAGE_LIMIT}&page=${page}`,
 			{
 				headers: {
@@ -156,9 +155,9 @@ async function fetchCollectionProducts(collectionHandle: string): Promise<WinePr
 					'Sec-Fetch-Dest': 'empty',
 					'Sec-Fetch-Mode': 'cors',
 					'Sec-Fetch-Site': 'same-origin'
-				}
-			},
-			SHOPIFY_FETCH_TIMEOUT
+				},
+				signal: AbortSignal.timeout(SHOPIFY_FETCH_TIMEOUT)
+			}
 		);
 		if (!response.ok) {
 			throw new Error(`${collectionHandle} page ${page}: HTTP ${response.status}`);
