@@ -138,6 +138,12 @@ export async function readRareTestsOrThrow({
 	return { tests, checkedAt: now() };
 }
 
+/** An unread test keeps its last samples, which age out by their own dates. */
+export const keepLastSamples = (
+	tests: readonly RareTest[],
+	last: readonly RareTest[] = []
+): RareTest[] => tests.map((t) => (t.samples ? t : (last.find((old) => old.id === t.id) ?? t)));
+
 /** CDC's levels exactly as published, newest first, or a throw: a failed read is never "no virus". */
 export async function readWastewaterOrThrow({
 	signal,

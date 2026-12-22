@@ -72,6 +72,8 @@ describe('PathogenWatch', () => {
 		const down = show(measuredUnavailable('CDC wastewater levels', 'not responding'), h5(true));
 		expect(down.querySelector('[data-rare="h5"]')).not.toBeNull();
 		expect(down.textContent).toContain('Wastewater levels unavailable');
+		const clear = show(measuredUnavailable('CDC wastewater levels', 'not responding'), h5(false));
+		expect(clear.querySelector('[data-rare-quiet]')?.textContent).toContain('bird flu (H5)');
 		const c = show(levels(), measuredUnavailable('CDC wastewater tests', 'not responding'));
 		expect(c.querySelectorAll('[data-virus]')).toHaveLength(3);
 		expect(c.querySelector('[data-rare-quiet]')?.textContent).toBe(

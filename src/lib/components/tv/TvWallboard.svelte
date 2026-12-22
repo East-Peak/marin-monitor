@@ -53,6 +53,7 @@
 	import { readTrailWeatherOrThrow, type TrailWeather } from '$lib/api/marin/trail-weather';
 	import { trailDirt } from '$lib/dashboard/trail-dirt';
 	import {
+		keepLastSamples,
 		readRareTestsOrThrow,
 		RARE_IDS,
 		type PlantId,
@@ -682,8 +683,7 @@
 			rareResult.status === 'fulfilled'
 				? rareResult.value.tests
 				: RARE_IDS.map((id) => ({ id, samples: null }));
-		// An unread test keeps its last answer, which ages out on its own dates.
-		rareTests = tests.map((t) => (t.samples ? t : (rareTests.find((old) => old.id === t.id) ?? t)));
+		rareTests = keepLastSamples(tests, rareTests);
 		const unread = tests.filter((t) => !t.samples).map((t) => t.id);
 		if (unread.length) errors.push(`wastewater: no answer for ${unread.join(', ')}`);
 	}

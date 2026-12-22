@@ -816,6 +816,24 @@ describe('createDashboardV2Controller', () => {
 		expect(get(c.rareTests)).toEqual(read);
 	});
 
+	it('a virus test that goes unread keeps its last samples, so a hit ages out by its own date', async () => {
+		const hit = [{ plant: 'novato', date: '2026-12-14', found: true }];
+		const read = (h5: unknown, measles: unknown) => ({
+			tests: [
+				{ id: 'measles', samples: measles },
+				{ id: 'h5', samples: h5 }
+			],
+			checkedAt: NOW - 60_000
+		});
+		fetchers.rareTests.mockResolvedValueOnce(read(hit, null)).mockResolvedValueOnce(read(null, []));
+		const c = controller();
+		await c.start();
+		await c.ensure('wastewater-tests');
+		await c.refresh({ force: true });
+		expect(fetchers.rareTests).toHaveBeenCalledTimes(2);
+		expect(get(c.rareTests)?.tests).toEqual(read(hit, []).tests);
+	});
+
 	it('trail weather loads only through ensure, timed by our check', async () => {
 		const read = { hours: [], checkedAt: NOW - 60_000 };
 		fetchers.trails.mockResolvedValue(read);

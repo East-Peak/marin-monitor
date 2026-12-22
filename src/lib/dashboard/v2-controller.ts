@@ -5,7 +5,7 @@
  * feed/article/geocode chain), owns the news store while mounted, and
  * exposes per-source status whose provenance comes from the values.
  */
-import { derived, writable, type Readable, type Writable } from 'svelte/store';
+import { get, derived, writable, type Readable, type Writable } from 'svelte/store';
 import { news } from '$lib/stores/news';
 import type { StoreClaim } from '$lib/stores/ownership';
 import type { HeadingRead } from './cam-heading';
@@ -313,11 +313,12 @@ function outdoorsDatasets(stores: OutdoorsStores): DatasetDef[] {
 		dataset<RareRead>({
 			...D.rareTests,
 			tier: 'detail',
-			load: async (signal) => ({
-				ok: true,
-				data: await (await import('$lib/api/marin/wastewater')).readRareTestsOrThrow({ signal }),
-				dataSource: 'live'
-			}),
+			load: async (signal) => {
+				const cdc = await import('$lib/api/marin/wastewater');
+				const read = await cdc.readRareTestsOrThrow({ signal });
+				const tests = cdc.keepLastSamples(read.tests, get(stores.rareTests)?.tests);
+				return { ok: true, data: { ...read, tests }, dataSource: 'live' };
+			},
 			commit: (d) => stores.rareTests.set(d),
 			observedAtOf: (d) => isoOrNull(d.checkedAt),
 			maxAgeMs: OUTDOORS_MAX_AGE_MS

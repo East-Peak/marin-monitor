@@ -107,19 +107,23 @@
 				<span><i data-step={i + 1}></i>{level}</span>
 			{/each}
 		</p>
-		<div class="notes meta" data-text-role="meta">
-			{#if results.quiet.length}<p data-rare-quiet>{results.quiet.join(' ')}</p>{/if}
-			<p>
-				High is against each plant's own quiet periods. It isn't a count of sick people.
-				<span class="says"
-					>Las Gallinas, Sausalito–Marin City and Mill Valley have no current data.</span
-				>
-			</p>
-		</div>
 	{:else if measured.kind === 'loading'}
 		<p class="meta" data-text-role="body">Loading wastewater levels…</p>
 	{:else}
 		<p class="meta" data-text-role="body">Wastewater levels unavailable</p>
+	{/if}
+	{#if rows.length || results.quiet.length}
+		<div class="notes meta" data-text-role="meta">
+			{#if results.quiet.length}<p data-rare-quiet>{results.quiet.join(' ')}</p>{/if}
+			{#if rows.length}
+				<p>
+					High is against each plant's own quiet periods. It isn't a count of sick people.
+					<span class="says"
+						>Las Gallinas, Sausalito–Marin City and Mill Valley have no current data.</span
+					>
+				</p>
+			{/if}
+		</div>
 	{/if}
 	<CardSource lines={[{ measured, verb: 'checked' }]} {now} />
 </article>
