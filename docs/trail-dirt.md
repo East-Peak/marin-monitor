@@ -36,6 +36,7 @@ could check against. The page gives no accuracy figure for that reason.
 
 ## Known limits
 
+- Rain is dated by the hour it fell, and any hour the forecast gives rain reads as raining.
 - One weather point stands for the whole county, and it is a weather model's rain, not a gauge's.
 - A trail under trees can dry quicker than an open one, because the canopy catches rain. The labels lead
   with quick and slow, not sun and shade, for that reason.

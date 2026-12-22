@@ -161,4 +161,25 @@ describe('trailDirt', () => {
 		expect(at([old, [1, 4, 0.1]]).rain).toBe('Raining');
 		expect(at([old, [-2, 3, 0.1]]).rain).toMatch(/^Raining, 0\.[23] in so far$/);
 	});
+
+	it('steady drizzle counts: it is raining, and it adds up', () => {
+		// 0.2 mm an hour for a day.
+		const d = at([[-24, 3, 0.2 / IN]]);
+		expect(d.quick.state).toBe('Raining');
+		expect(d.rain).toBe('Raining, 0.2 in so far');
+		expect(at([[-30, -5, 0.2 / IN]]).rain).toBe('Rain today, 0.2 in');
+	});
+
+	it('rain before midnight belongs to the day it fell', () => {
+		// Now is Saturday noon; each hour's rain is stamped at the hour's end.
+		expect(at([[-12, -11, 0.2]]).rain).toBe('Rain yesterday, 0.2 in');
+		expect(at([[12, 13, 0.2]]).rain).toBe('No real rain in 5 weeks · some due today');
+	});
+
+	it('confirms what starts within the week by the hours after it', () => {
+		const late = at([[166, 172, 0.03]]);
+		expect(late.rain).toBe('No real rain in 5 weeks · some due next Saturday');
+		expect(at([[160, 163, 0.15]], 0.02).quick.note).toMatch(/^hero again about/);
+		expect(at([[170, 176, 0.2]]).rain).toBe('No real rain in 5 weeks');
+	});
 });

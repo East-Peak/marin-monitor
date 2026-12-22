@@ -23,7 +23,10 @@ const DUST_MM = 3 * TOPSOIL_MM;
 const MUD_STARTS_MM = 0.05 * INCH;
 const MUD_CAP_MM = 3 * INCH;
 const DRY_HOURS_BEFORE_DRAINING = 12;
-const RAINING_MM = 0.01 * INCH;
+/** An hour with less than this still lets mud drain. */
+const DRAINS_BELOW_MM = 0.01 * INCH;
+/** The least the forecast reports: any of it is rain to a rider. */
+const RAINING_MM = 0.1;
 /** A total this small neither wets a trail nor is worth naming. */
 const REAL_RAIN_MM = 0.05 * INCH;
 
@@ -74,7 +77,7 @@ function run(hours: readonly TrailHour[], trail: Trail): DirtPoint[] {
 		dust = Math.max(0, dust - (rainMm * DUST_MM) / TOPSOIL_MM);
 		surplus = Math.min(MUD_CAP_MM, surplus + extra);
 		if (surplus >= MUD_STARTS_MM) muddy = true;
-		dryHours = rainMm >= RAINING_MM ? 0 : dryHours + 1;
+		dryHours = rainMm >= DRAINS_BELOW_MM ? 0 : dryHours + 1;
 
 		const loss = et0Mm * BARE_SOIL * trail.drying;
 		if (surplus > 0) {
@@ -120,14 +123,15 @@ function verdict(
 	points: readonly DirtPoint[],
 	hours: readonly TrailHour[],
 	at: number,
+	seen: number,
 	now: number
 ): Verdict {
 	const next = (from: number, test: (i: number) => boolean): number | null => {
-		for (let i = from; i < points.length; i++) if (test(i)) return i;
+		for (let i = from; i < seen; i++) if (test(i)) return i;
 		return null;
 	};
 	/** A state with no end in sight lasts only as far as the forecast can see. */
-	const lastSeen = hours[hours.length - 1].atMs;
+	const lastSeen = hours[seen - 1].atMs;
 	const unending =
 		lastSeen - now >= WEEK_MS ? 'for a week or more' : `at least until ${dayName(lastSeen, now)}`;
 	const mudEnds = (from: number) => {
@@ -136,7 +140,7 @@ function verdict(
 	};
 
 	if (raining(hours, at)) {
-		const stops = next(at + 1, (i) => hours[i].rainMm < RAINING_MM) ?? points.length - 1;
+		const stops = next(at + 1, (i) => hours[i].rainMm < RAINING_MM) ?? seen - 1;
 		const after = points[stops].state;
 		return {
 			state: 'Raining',
@@ -155,7 +159,7 @@ function verdict(
 		const end = next(at, (i) => points[i].state !== 'Hero');
 		if (end === null) return { state, note: unending };
 		if (points[end].state === 'Muddy') {
-			const day = dayName(hours[end].atMs, now);
+			const day = dayName(hours[end].atMs - HOUR_MS, now);
 			return { state, note: `until ${day}’s rain` };
 		}
 		return { state, note: `until ${lastDay(hours[end].atMs, now)}` };
@@ -192,7 +196,7 @@ function storms(hours: readonly TrailHour[]): Storm[] {
 		if (last && atMs - last.endMs <= DAY_MS) {
 			last.mm += rainMm;
 			last.endMs = atMs;
-		} else all.push({ startMs: atMs, endMs: atMs, mm: rainMm });
+		} else all.push({ startMs: atMs - HOUR_MS, endMs: atMs, mm: rainMm });
 	}
 	return all.filter((s) => s.mm >= REAL_RAIN_MM);
 }
@@ -208,37 +212,41 @@ function rainLine(hours: readonly TrailHour[], at: number, now: number): string 
 		return ours ? `Raining, ${inches(last.mm)} so far` : 'Raining';
 	}
 	const due = storms(hours.slice(at + 1))[0];
-	const more = due ? ` · more due ${dayName(due.startMs, now)}` : '';
+	const more =
+		due && due.startMs <= now + WEEK_MS ? ` · more due ${dayName(due.startMs, now)}` : '';
 	if (!last) {
 		const weeks = Math.floor((now - hours[0].atMs) / WEEK_MS);
 		return `No real rain in ${weeks} weeks${more.replace('more', 'some')}`;
 	}
 	const today = pacificDate(now);
-	const day = pacificDate(last.endMs);
+	// Stamped at its last hour's end, so midnight's belongs to the day before.
+	const fell = last.endMs - 1;
+	const day = pacificDate(fell);
 	const when =
 		day === today
 			? 'today'
 			: nextDate(day) === today
 				? 'yesterday'
-				: now - last.endMs < 6 * DAY_MS
-					? WEEKDAY.format(last.endMs)
-					: pacificDay(last.endMs);
+				: now - fell < 6 * DAY_MS
+					? WEEKDAY.format(fell)
+					: pacificDay(fell);
 	return `Rain ${when}, ${inches(last.mm)}${more}`;
 }
 
 /** The dirt now and for the week either side, or null without the history it depends on. */
-export function trailDirt(all: readonly TrailHour[], now: number): TrailDirt | null {
-	const hours = all.filter((h) => h.atMs < now + WEEK_MS + HOUR_MS);
+export function trailDirt(hours: readonly TrailHour[], now: number): TrailDirt | null {
 	const ahead = hours.findIndex((h) => h.atMs > now);
 	const at = (ahead < 0 ? hours.length : ahead) - 1;
 	if (at < 0 || now - hours[at].atMs >= 2 * HOUR_MS) return null;
 	if (now - hours[0].atMs < MIN_HISTORY_MS) return null;
+	// Only what starts within a week is reported; the hours past it confirm it.
+	const seen = hours.filter((h) => h.atMs < now + WEEK_MS + HOUR_MS).length;
 	const quick = run(hours, QUICK);
 	const slow = run(hours, SLOW);
 	const nowMs = hours[at].atMs;
 	return {
-		quick: verdict(quick, hours, at, now),
-		slow: verdict(slow, hours, at, now),
+		quick: verdict(quick, hours, at, seen, now),
+		slow: verdict(slow, hours, at, seen, now),
 		rain: rainLine(hours, at, now),
 		points: hours.flatMap(({ atMs }, i) =>
 			Math.abs(atMs - nowMs) <= SHOWN_MS
