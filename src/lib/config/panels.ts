@@ -64,9 +64,9 @@ export const PANELS: Record<PanelId, PanelConfig> = {
 		description: 'Live webcams: 101 freeway, Mt. Tam, Golden Gate Bridge'
 	},
 	conditions: {
-		name: 'Hero Dirt Tracker',
+		name: 'Trail Dirt',
 		priority: 2,
-		description: 'Mt. Tam trail conditions'
+		description: 'Estimated trail dirt, from rain and drying'
 	},
 	outdoors: {
 		name: 'Outdoors & Lifestyle',

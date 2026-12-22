@@ -1,24 +1,10 @@
 <script lang="ts">
-	interface TrailIntelItem {
-		icon: string;
-		label: string;
-		detail: string;
-		relevance: 'primary' | 'secondary';
-	}
+	import TrailDirtChart from '$lib/components/dashboard-v2/TrailDirtChart.svelte';
+	import type { TrailDirt } from '$lib/dashboard/trail-dirt';
 
 	interface Props {
 		surf: Array<{ name: string; height: string; conditions: string }>;
-		dirt: {
-			condition: string;
-			color: string;
-			lastRain: string;
-			score?: number;
-			moistureEstimate?: number;
-			dryingRate?: number;
-			seasonalBaseline?: number;
-			confidence?: 'high' | 'medium' | 'low';
-			trailIntel?: TrailIntelItem[];
-		} | null;
+		dirt: TrailDirt | null;
 		streams: Array<{
 			name: string;
 			cfs: number;
@@ -55,146 +41,56 @@
 		return Math.max(2, Math.min(100, pct));
 	}
 
-	/** Moisture bar color */
-	function moistureColor(pct: number): string {
-		if (pct < 20) return '#f59e0b';
-		if (pct < 40) return '#22c55e';
-		if (pct < 60) return '#3b82f6';
-		return '#ef4444';
-	}
-
-	/** Confidence badge color */
-	function confidenceColor(c: string): string {
-		if (c === 'high') return 'text-emerald-400 bg-emerald-500/15';
-		if (c === 'medium') return 'text-amber-400 bg-amber-500/15';
-		return 'text-zinc-400 bg-zinc-500/15';
-	}
-
-	const primaryIntel = $derived(
-		(dirt?.trailIntel ?? []).filter((t) => t.relevance === 'primary').slice(0, 3)
-	);
-	const secondaryIntel = $derived(
-		(dirt?.trailIntel ?? []).filter((t) => t.relevance === 'secondary').slice(0, 2)
-	);
-	const allIntel = $derived([...primaryIntel, ...secondaryIntel].slice(0, 4));
+	const KINDS = [
+		{ id: 'quick', name: 'Quick to dry', where: 'sunny, gravelly', bar: '#fbbf24' },
+		{ id: 'slow', name: 'Slow to dry', where: 'shady, loamy', bar: '#c4b5fd' }
+	] as const;
+	const STATE_COLOR = {
+		Hero: '#6ee7b7',
+		Muddy: '#fb923c',
+		Raining: '#38bdf8',
+		Firm: '#e4e4e7',
+		Dusty: '#e7d3a8'
+	} as const;
 </script>
 
 <div class="h-full flex flex-col overflow-hidden px-6 py-3">
 	<h2 class="text-base font-semibold text-gray-100 mb-2 shrink-0">Outdoors</h2>
 
 	<div class="flex-1 grid grid-cols-2 gap-3 min-h-0">
-		<!-- LEFT COLUMN: Hero Dirt Tracker -->
-		<div class="bg-gray-800/60 rounded-lg border border-gray-700/50 flex flex-col overflow-hidden">
-			<!-- Header with score -->
-			<div class="px-3 pt-3 pb-2 border-b border-gray-700/40">
-				<div class="flex items-baseline justify-between">
-					<span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400"
-						>Hero Dirt Tracker</span
-					>
-					{#if dirt?.confidence}
-						<span
-							class="text-[8px] font-bold uppercase px-1.5 py-px rounded {confidenceColor(
-								dirt.confidence
-							)}"
-						>
-							{dirt.confidence}
-						</span>
-					{/if}
-				</div>
-				{#if dirt}
-					<div class="flex items-baseline gap-2 mt-1">
-						<span class="text-2xl font-bold leading-none" style="color: {dirt.color}">
-							{dirt.condition}
-						</span>
-						{#if dirt.score != null}
-							<span class="text-sm font-semibold tabular-nums text-zinc-400">
-								{dirt.score.toFixed(0)}/100
-							</span>
-						{/if}
-					</div>
-				{:else}
-					<span class="text-2xl font-bold text-zinc-600 mt-1">—</span>
-				{/if}
+		<!-- LEFT COLUMN: Trail dirt -->
+		<div
+			class="bg-gray-800/60 rounded-lg border border-gray-700/50 flex flex-col gap-4 overflow-hidden px-5 py-4"
+			data-tv-trails
+		>
+			<div class="flex items-baseline justify-between gap-4">
+				<span class="text-lg font-semibold text-zinc-300">Trail dirt, estimated</span>
+				{#if dirt}<span class="text-base text-zinc-400">{dirt.rain}</span>{/if}
 			</div>
-
 			{#if dirt}
-				<!-- Moisture & drying stats -->
-				<div class="px-3 py-2 border-b border-gray-700/40">
-					<div class="grid grid-cols-2 gap-2">
-						{#if dirt.moistureEstimate != null}
-							<div>
-								<div class="text-[9px] font-semibold uppercase tracking-wider text-zinc-500 mb-0.5">
-									Moisture
-								</div>
-								<div class="flex items-center gap-1.5">
-									<span
-										class="text-lg font-bold tabular-nums"
-										style="color: {moistureColor(dirt.moistureEstimate)}"
-									>
-										{dirt.moistureEstimate.toFixed(0)}%
-									</span>
-								</div>
-								<!-- Moisture bar -->
-								<div class="w-full h-1.5 rounded-full bg-zinc-700/40 mt-1 overflow-hidden">
-									<div
-										class="h-full rounded-full"
-										style="width: {Math.min(
-											100,
-											dirt.moistureEstimate
-										)}%; background: {moistureColor(dirt.moistureEstimate)}; opacity: 0.7;"
-									></div>
-								</div>
-							</div>
-						{/if}
-						{#if dirt.dryingRate != null}
-							<div>
-								<div class="text-[9px] font-semibold uppercase tracking-wider text-zinc-500 mb-0.5">
-									Drying Rate
-								</div>
-								<span class="text-lg font-bold tabular-nums text-zinc-200">
-									{dirt.dryingRate.toFixed(1)}
-								</span>
-								<span class="text-[9px] text-zinc-500 ml-0.5">%/hr</span>
-							</div>
-						{/if}
-					</div>
-					{#if dirt.seasonalBaseline != null}
-						<div class="mt-1.5 flex items-center gap-1">
-							<span class="text-[9px] text-zinc-500">Seasonal baseline:</span>
-							<span class="text-[9px] font-semibold tabular-nums text-zinc-400"
-								>{dirt.seasonalBaseline.toFixed(0)}%</span
+				<div class="grid grid-cols-2 gap-5">
+					{#each KINDS as k (k.id)}
+						<div class="border-l-4 pl-4 min-w-0" style:border-color={k.bar} data-kind={k.id}>
+							<div class="text-base text-zinc-400">{k.name}</div>
+							<div
+								class="text-5xl font-bold leading-tight"
+								style:color={STATE_COLOR[dirt[k.id].state]}
+								data-state
 							>
-						</div>
-					{/if}
-				</div>
-
-				<!-- Summary text -->
-				<div class="px-3 py-2 border-b border-gray-700/40">
-					<p class="text-xs text-zinc-300 leading-snug">{dirt.lastRain}</p>
-				</div>
-
-				<!-- Trail Intel -->
-				{#if allIntel.length > 0}
-					<div class="flex-1 px-3 py-2 overflow-hidden">
-						<div class="text-[9px] font-semibold uppercase tracking-wider text-zinc-500 mb-1.5">
-							Trail Intel
-						</div>
-						{#each allIntel as intel}
-							<div class="flex items-start gap-1.5 py-0.5">
-								<span class="text-xs shrink-0">{intel.icon}</span>
-								<div class="min-w-0">
-									<span class="text-xs font-medium text-zinc-200">{intel.label}</span>
-									<span class="text-[10px] text-zinc-500 ml-1">{intel.detail}</span>
-								</div>
+								{dirt[k.id].state}
 							</div>
-						{/each}
-					</div>
-				{:else}
-					<div class="flex-1"></div>
-				{/if}
+							<div class="text-xl text-zinc-200">{dirt[k.id].note}</div>
+							<div class="text-base text-zinc-500">{k.where}</div>
+						</div>
+					{/each}
+				</div>
+				<div class="chart flex-1 min-h-0 text-base"><TrailDirtChart {dirt} /></div>
+				<p class="text-base text-zinc-500 shrink-0">
+					Estimated from rain and drying, not a trail report. Leaving a mark? Turn around.
+				</p>
 			{:else}
-				<div class="flex-1 flex items-center justify-center px-3">
-					<p class="text-xs text-zinc-600">No rain data available</p>
+				<div class="flex-1 flex items-center justify-center">
+					<p class="text-xl text-zinc-500">Trail dirt unavailable</p>
 				</div>
 			{/if}
 		</div>
@@ -288,3 +184,13 @@
 		</div>
 	</div>
 </div>
+
+<style>
+	.chart {
+		--trail-quick: #fbbf24;
+		--trail-slow: #c4b5fd;
+		--trail-hero: #6ee7b7;
+		/* The rest of the panel, on any TV. */
+		--trail-chart-h: max(160px, calc(100vh - 480px));
+	}
+</style>

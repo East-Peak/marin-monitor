@@ -225,7 +225,7 @@ test.describe('TV Screen Content', () => {
 		});
 		await page.screenshot({ path: 'tests/e2e/screenshots/tv-outdoors.png' });
 
-		await expect(page.locator('text=Hero Dirt Tracker').first()).toBeVisible({ timeout: 10000 });
+		await expect(page.getByText('Trail dirt, estimated').first()).toBeVisible({ timeout: 10000 });
 		// "Stream Gauges" appears in both the map sidebar context and outdoors card
 		// Use the outdoors-specific heading which uses uppercase CSS class
 		await expect(page.getByText('Stream Gauges', { exact: true }).first()).toBeVisible({
