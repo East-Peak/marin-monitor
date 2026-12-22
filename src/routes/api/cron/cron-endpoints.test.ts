@@ -21,7 +21,6 @@ const mockPut = vi.fn();
 const mockHead = vi.fn();
 const mockFetchWithTimeout = vi.fn();
 const mockScrapeGroceryBasket = vi.fn();
-const mockScrapeWineIndex = vi.fn();
 const mockScrapeSegmentLeaderboardResult = vi.fn();
 const mockMergeCatalogWithFallback = vi.fn();
 const mockCatalogHasAllSeedSegments = vi.fn();
@@ -50,10 +49,6 @@ vi.mock('$lib/server/fetch-utils', () => ({
 
 vi.mock('$lib/server/scrapers/grocery-basket', () => ({
 	scrapeGroceryBasket: mockScrapeGroceryBasket
-}));
-
-vi.mock('$lib/server/scrapers/wine-index', () => ({
-	scrapeWineIndex: mockScrapeWineIndex
 }));
 
 vi.mock('$lib/server/scrapers/strava-leaderboards', () => ({
@@ -99,8 +94,7 @@ vi.mock('$lib/config/coffee', () => ({
 }));
 
 vi.mock('$lib/config/wine', () => ({
-	WINE_INDEX_BLOB_KEY: 'marin-wine-index.json',
-	MAX_WINE_HISTORY: 52
+	WINE_INDEX_BLOB_KEY: 'marin-wine-index.json'
 }));
 
 vi.mock('$lib/config/fitness', () => ({
@@ -120,7 +114,6 @@ const { GET: get311 } = await import('./sync-311/+server');
 const { GET: getStravaLeaderboards } = await import('./sync-strava-leaderboards/+server');
 const { GET: getComposite } = await import('./sync-composite/+server');
 const { GET: getGroceryBasket } = await import('./sync-grocery-basket/+server');
-const { GET: getWineIndex } = await import('./sync-wine-index/+server');
 
 // ──────────────────────────────────────────────────────────
 // Helpers
@@ -167,7 +160,6 @@ beforeEach(() => {
 	mockHead.mockReset();
 	mockFetchWithTimeout.mockReset();
 	mockScrapeGroceryBasket.mockReset();
-	mockScrapeWineIndex.mockReset();
 	mockScrapeSegmentLeaderboardResult.mockReset();
 	mockMergeCatalogWithFallback.mockReset();
 	mockCatalogHasAllSeedSegments.mockReset();
@@ -437,85 +429,5 @@ describe('/api/cron/sync-grocery-basket', () => {
 
 	it('still checks auth first', async () => {
 		expect((await getGroceryBasket(noAuthEvent())).status).toBe(401);
-	});
-});
-
-// ══════════════════════════════════════════════════════════
-// /api/cron/sync-wine-index
-// ══════════════════════════════════════════════════════════
-
-describe('/api/cron/sync-wine-index', () => {
-	const mockSnapshot = {
-		timestamp: '2026-04-01T00:00:00Z',
-		categories: [
-			{ category: 'cab-sauv', label: 'Cabernet Sauvignon', medianPrice: 38.99, productCount: 45 },
-			{ category: 'pinot-noir', label: 'Pinot Noir', medianPrice: 29.99, productCount: 62 }
-		],
-		staffPicks: [{ name: 'Ridge Monte Bello', price: 185 }],
-		allocatedWines: [{ name: 'Opus One', price: 425 }]
-	};
-
-	function mockWineSuccess() {
-		mockScrapeWineIndex.mockResolvedValue(mockSnapshot);
-		// head() for reading existing blob — not found (first sync)
-		mockHead.mockRejectedValue(new BlobNotFoundError());
-	}
-
-	it('returns 401 when Authorization header is missing', async () => {
-		const response = await getWineIndex(noAuthEvent());
-		expect(response.status).toBe(401);
-	});
-
-	it('returns 401 when CRON_SECRET is wrong', async () => {
-		const response = await getWineIndex(badAuthEvent());
-		expect(response.status).toBe(401);
-	});
-
-	it('returns 200 on successful sync', async () => {
-		mockWineSuccess();
-
-		const response = await getWineIndex(authedEvent());
-		expect(response.status).toBe(200);
-
-		const data = await response.json();
-		expect(data.ok).toBe(true);
-		expect(data.categories).toHaveLength(2);
-		expect(data.staffPickCount).toBe(1);
-		expect(data.allocatedCount).toBe(1);
-	});
-
-	it('writes wine index blob via put()', async () => {
-		mockWineSuccess();
-
-		await getWineIndex(authedEvent());
-
-		expect(mockPut).toHaveBeenCalledWith(
-			'marin-wine-index.json',
-			expect.any(String),
-			expect.objectContaining({
-				access: 'private',
-				contentType: 'application/json',
-				token: 'test-blob-token'
-			})
-		);
-	});
-
-	it('handles scraper failure gracefully (returns 500, does not crash)', async () => {
-		mockScrapeWineIndex.mockRejectedValue(new Error('Wine shop returned 403'));
-
-		const response = await getWineIndex(authedEvent());
-		expect(response.status).toBe(500);
-
-		const data = await response.json();
-		expect(data.ok).toBe(false);
-		expect(data.error).toBe('sync failed');
-	});
-
-	it('does not write to blob when scraper throws', async () => {
-		mockScrapeWineIndex.mockRejectedValue(new Error('Scrape failed'));
-
-		await getWineIndex(authedEvent());
-
-		expect(mockPut).not.toHaveBeenCalled();
 	});
 });

@@ -29,15 +29,8 @@ vi.mock('$lib/server/scrapers/driveway', async (original) => {
 	return { ...real, computeDrivewaySnapshot: vi.fn(real.computeDrivewaySnapshot) };
 });
 
-vi.mock('$lib/server/scrapers/wine-index', async (original) => {
-	const real = await original<typeof import('$lib/server/scrapers/wine-index')>();
-	return { ...real, scrapeWineIndex: vi.fn(real.scrapeWineIndex) };
-});
-
 const { scrapeEvCharging } = await import('$lib/server/scrapers/ev-charging');
 const { computeDrivewaySnapshot } = await import('$lib/server/scrapers/driveway');
-
-const { scrapeWineIndex } = await import('$lib/server/scrapers/wine-index');
 
 const HANDLERS = {
 	'sync-gas-prices': (await import('./sync-gas-prices/+server')).GET,
@@ -48,8 +41,7 @@ const HANDLERS = {
 	'sync-driveway': (await import('./sync-driveway/+server')).GET,
 	'sync-fitness': (await import('./sync-fitness/+server')).GET,
 	'sync-school-tuition': (await import('./sync-school-tuition/+server')).GET,
-	'sync-composite': (await import('./sync-composite/+server')).GET,
-	'sync-wine-index': (await import('./sync-wine-index/+server')).GET
+	'sync-composite': (await import('./sync-composite/+server')).GET
 };
 type Job = keyof typeof HANDLERS;
 
@@ -62,8 +54,7 @@ const KEYS: Record<Job, string> = {
 	'sync-driveway': 'marin-driveway.json',
 	'sync-fitness': 'marin-fitness.json',
 	'sync-school-tuition': 'marin-school-tuition.json',
-	'sync-composite': 'marin-composite.json',
-	'sync-wine-index': 'marin-wine-index.json'
+	'sync-composite': 'marin-composite.json'
 };
 const WITH_HISTORY: Job[] = [
 	'sync-gas-prices',
@@ -71,8 +62,7 @@ const WITH_HISTORY: Job[] = [
 	'sync-driveway',
 	'sync-fitness',
 	'sync-school-tuition',
-	'sync-composite',
-	'sync-wine-index'
+	'sync-composite'
 ];
 
 const run = (job: Job) =>
@@ -108,8 +98,7 @@ beforeEach(() => {
 afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
-	for (const scrape of [scrapeEvCharging, computeDrivewaySnapshot, scrapeWineIndex])
-		vi.mocked(scrape).mockReset();
+	for (const scrape of [scrapeEvCharging, computeDrivewaySnapshot]) vi.mocked(scrape).mockReset();
 });
 
 async function expectNothingWritten(job: Job) {
@@ -126,8 +115,7 @@ describe('when every upstream fails', () => {
 		'sync-activity',
 		'sync-311',
 		'sync-ev-charging',
-		'sync-driveway',
-		'sync-wine-index'
+		'sync-driveway'
 	];
 
 	it.each(FETCHING)('%s: a 503 from everything writes nothing', async (job) => {
@@ -156,12 +144,6 @@ describe('when its own history cannot be read', () => {
 			totalVehicles: 210427,
 			topMakes: [],
 			fuelBreakdown: []
-		} as never);
-		vi.mocked(scrapeWineIndex).mockResolvedValueOnce({
-			timestamp: '2026-12-21T00:00:00.000Z',
-			categories: [],
-			staffPicks: [],
-			allocatedWines: []
 		} as never);
 	}
 
