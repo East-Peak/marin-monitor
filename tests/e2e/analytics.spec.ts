@@ -22,6 +22,7 @@ async function open(
 ) {
 	const sent: Sent[] = [];
 	const errors: Error[] = [];
+	const headers: Record<string, string>[] = [];
 	page.on('pageerror', (e) => errors.push(e));
 	await page.context().route(
 		(url) => url.hostname !== 'localhost',
@@ -29,8 +30,9 @@ async function open(
 	);
 	// Every read fails, so the failing panels are on screen.
 	await page.route('**/api/**', (r) => r.fulfill({ status: 503, body: 'stubbed' }));
-	await page.route('**/ingest/**', (r) => {
+	await page.route('**/ingest/**', async (r) => {
 		sent.push(r.request().postDataJSON() as Sent);
+		headers.push(await r.request().allHeaders());
 		return collector === 'up' ? r.fulfill({ status: 200, body: '{}' }) : r.abort();
 	});
 	await page.goto(path);
@@ -38,6 +40,8 @@ async function open(
 	return {
 		sent,
 		errors,
+		/** What the browser itself added to each request. */
+		headers,
 		/** Actions only: what a person did. */
 		actions: () => sent.filter((s) => s.event !== '$pageview' && s.event !== 'data_error_shown'),
 		views: () => sent.filter((s) => s.event === '$pageview')
@@ -127,8 +131,12 @@ test('a phone section opened and closed is two events', async ({ page }) => {
 
 test('the Cost pages count a household and an opened line', async ({ page }) => {
 	const log = await open(page, marked.replace('/', '/cost'), 'up', '[data-town-link]');
+	// The page is drawn by the server: wait for its scripts, which do the counting.
+	await expect.poll(() => log.views().length).toBe(1);
+	await page.waitForLoadState('networkidle');
 	await page.locator('[data-town-link]').first().click();
 	await expect(page).toHaveURL(/\/cost\/./);
+	await expect.poll(() => log.views().length).toBe(2);
 	await page.locator('details[data-line] summary').first().click();
 	await page.locator('details[data-line] summary').first().click();
 	await expect
@@ -224,6 +232,20 @@ for (const signal of ['doNotTrack', 'globalPrivacyControl']) {
 	});
 }
 
+test('test mode marks events with storage blocked', async ({ page }) => {
+	await page.addInitScript(() => {
+		Object.defineProperty(window, 'localStorage', {
+			get: () => {
+				throw new DOMException('blocked', 'SecurityError');
+			}
+		});
+	});
+	const log = await open(page, marked);
+	await pickTown(page, 'Ross');
+	await expect.poll(() => names(log.actions())).toEqual(['town_selected']);
+	for (const { properties } of log.sent) expect(properties.test).toBe(true);
+});
+
 test('nothing is sent without a key', async ({ page }) => {
 	const log = await open(page, 'http://localhost:4173/?analytics_test=1');
 	await pickTown(page, 'Ross');
@@ -257,4 +279,14 @@ test('a map item picked from the list sends its layer only', async ({ page }) =>
 	await expect.poll(() => names(log.actions())).toEqual(['map_item_selected']);
 	expect(log.actions()[0].properties).toMatchObject({ layer: 'quake', via: 'list' });
 	expect(JSON.stringify(log.actions())).not.toMatch(/122\.6|37\.97|km W|nc1/);
+	// The item is now in the page's own address; no request may carry that, in any header.
+	await expect(page).toHaveURL(/nc1/);
+	const before = log.headers.length;
+	await page.getByRole('link', { name: '← Dashboard' }).click();
+	await expect.poll(() => log.headers.length).toBeGreaterThan(before);
+	for (const sent of log.headers) {
+		expect(sent).not.toHaveProperty('referer');
+		expect(sent).not.toHaveProperty('cookie');
+		expect(JSON.stringify(sent)).not.toMatch(/nc1|37\.97|analytics_test/);
+	}
 });
