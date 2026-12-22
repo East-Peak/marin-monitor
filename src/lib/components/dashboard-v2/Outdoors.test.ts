@@ -72,7 +72,12 @@ function input(over: Partial<OutdoorsInput> = {}): OutdoorsInput {
 			},
 			checkedAt: NOW - 60_000
 		},
+		wastewater: {
+			weeks: [{ plant: 'novato', virus: 'covid', weekEnd: '2026-10-10', level: 'High' }],
+			checkedAt: NOW - 60_000
+		},
 		outcomes: {
+			wastewater: { kind: 'live', observedAt: NOW - 60_000 },
 			'air-quality': { kind: 'live', observedAt: Date.parse('2026-10-15T14:00:00Z') },
 			marine: { kind: 'live', observedAt: NOW - 60_000 },
 			fires: { kind: 'live', observedAt: NOW - 60_000 },
@@ -84,14 +89,17 @@ function input(over: Partial<OutdoorsInput> = {}): OutdoorsInput {
 }
 
 describe('Outdoors', () => {
-	it('every card names its source and time: once at the foot, or on each row of the three-source card', () => {
+	it('every card names its source and time: once at the foot, or on each row of the three-source card', async () => {
 		const { container } = render(Outdoors, {
 			view: outdoorsView(input()),
 			now: NOW,
 			onopen: vi.fn()
 		});
+		await vi.waitFor(() =>
+			expect(container.querySelector('[data-card="pathogens"] [data-virus]')).not.toBeNull()
+		);
 		const cards = container.querySelectorAll('[data-card]');
-		expect(cards.length).toBe(4);
+		expect(cards.length).toBe(5);
 		const footed = [...cards].filter((c) => c.getAttribute('data-card') !== 'ground');
 		for (const c of footed) expect(c.querySelector('[data-card-source]')).not.toBeNull();
 		const forecastSource = container.querySelector('[data-card="forecast"] [data-card-source]');

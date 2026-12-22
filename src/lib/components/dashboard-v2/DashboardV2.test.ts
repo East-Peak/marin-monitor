@@ -418,46 +418,6 @@ describe('DashboardV2 preview shell', () => {
 	});
 });
 
-describe('DashboardV2 town display across hydration', () => {
-	/** The markup of the first client render, before any effect (onMount) runs — what hydration adopts. */
-	async function firstRenderHtml(storedTown: string | null): Promise<string> {
-		localStorage.clear();
-		if (storedTown) localStorage.setItem('mm_town', storedTown);
-		vi.resetModules();
-		remockMap();
-		const [{ mount, unmount }, { default: Component }] = await Promise.all([
-			import('svelte'),
-			import('./DashboardV2.svelte')
-		]);
-		const target = document.body.appendChild(document.createElement('div'));
-		const app = mount(Component, { target });
-		const html = target.querySelector('.picker-trigger')!.outerHTML;
-		await unmount(app);
-		target.remove();
-		return html;
-	}
-
-	it('first renders the server markup ("All of Marin") even with a saved town, then shows it after mount', async () => {
-		// SSR never reads storage, so the server always renders the no-town picker.
-		const server = await firstRenderHtml(null);
-		expect(server).toContain('All of Marin');
-		expect(await firstRenderHtml('mill-valley')).toBe(server);
-
-		localStorage.setItem('mm_town', 'mill-valley');
-		vi.resetModules();
-		remockMap();
-		const [{ flushSync }, { render: renderFresh }, { default: Fresh }] = await Promise.all([
-			import('svelte'),
-			import('@testing-library/svelte'),
-			import('./DashboardV2.svelte')
-		]);
-		const { container } = renderFresh(Fresh);
-		flushSync();
-		expect(container.querySelector('.picker-label')?.textContent).toBe('Mill Valley');
-		localStorage.clear();
-	});
-});
-
 describe('server-rendered first paint (DASH-FLIP1)', () => {
 	const R = Date.parse('2026-10-17T18:00:00Z');
 	const DAY = 86_400_000;
@@ -496,5 +456,49 @@ describe('server-rendered first paint (DASH-FLIP1)', () => {
 		vi.advanceTimersByTime(30_000);
 		await tick();
 		expect(container.querySelector('[data-slot="lately"]')).toBeNull();
+	});
+});
+
+// Last in the file: it resets the module registry, and a later test's lazily loaded chunk would
+// then bring a second copy of Svelte.
+describe('DashboardV2 town display across hydration', () => {
+	/** The markup of the first client render, before any effect (onMount) runs — what hydration adopts. */
+	async function firstRenderHtml(storedTown: string | null): Promise<string> {
+		localStorage.clear();
+		if (storedTown) localStorage.setItem('mm_town', storedTown);
+		await vi.dynamicImportSettled(); // Pathogen Watch's chunk, still loading from the last render
+		vi.resetModules();
+		remockMap();
+		const [{ mount, unmount }, { default: Component }] = await Promise.all([
+			import('svelte'),
+			import('./DashboardV2.svelte')
+		]);
+		const target = document.body.appendChild(document.createElement('div'));
+		const app = mount(Component, { target });
+		const html = target.querySelector('.picker-trigger')!.outerHTML;
+		await unmount(app);
+		target.remove();
+		return html;
+	}
+
+	it('first renders the server markup ("All of Marin") even with a saved town, then shows it after mount', async () => {
+		// SSR never reads storage, so the server always renders the no-town picker.
+		const server = await firstRenderHtml(null);
+		expect(server).toContain('All of Marin');
+		expect(await firstRenderHtml('mill-valley')).toBe(server);
+
+		localStorage.setItem('mm_town', 'mill-valley');
+		await vi.dynamicImportSettled(); // Pathogen Watch's chunk, still loading from the last render
+		vi.resetModules();
+		remockMap();
+		const [{ flushSync }, { render: renderFresh }, { default: Fresh }] = await Promise.all([
+			import('svelte'),
+			import('@testing-library/svelte'),
+			import('./DashboardV2.svelte')
+		]);
+		const { container } = renderFresh(Fresh);
+		flushSync();
+		expect(container.querySelector('.picker-label')?.textContent).toBe('Mill Valley');
+		localStorage.clear();
 	});
 });

@@ -54,6 +54,7 @@ npm run sync:police    # Regenerate static/data/marin-police-logs.json
 | NOAA Marine (nearshore buoys)                            | REST         | No         |
 | USGS Earthquakes                                         | REST         | No         |
 | AirNow AQI                                               | REST         | Yes (free) |
+| CDC wastewater levels                                    | REST         | No         |
 | NPS Alerts (Pt Reyes, Muir Woods, GGNRA)                 | REST         | Yes (free) |
 | 511 Traffic Events                                       | REST         | Yes (free) |
 | Mapbox Traffic v1 congestion                             | Vector tiles | Yes        |

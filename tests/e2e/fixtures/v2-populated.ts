@@ -40,6 +40,20 @@ export async function stubOutdoors(page: Page, now = Date.now()) {
 			})
 		)
 	);
+	await page.route(/data\.cdc\.gov/, (r) =>
+		r.fulfill(
+			json(
+				Array.from({ length: 48 }, (_, i) => ({
+					site: i % 2 ? 'ID:121' : 'ID:118',
+					week_end: new Date(hour0 - (Math.floor(i / 6) * 7 + 5) * 86_400_000)
+						.toISOString()
+						.slice(0, 10),
+					pathogen_target: ['SARS-CoV-2', 'Influenza A virus', 'RSV'][Math.floor(i / 2) % 3],
+					site_wval_category: ['High', 'Moderate', 'Low'][Math.floor(i / 6) % 3]
+				}))
+			)
+		)
+	);
 	await page.route(/marine-api\.open-meteo\.com/, (r) =>
 		r.fulfill(
 			json({
