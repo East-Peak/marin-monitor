@@ -53,6 +53,19 @@ describe('the Lifestyle card', () => {
 		expect(c.querySelector('[data-card="lifestyle"]')?.lastElementChild?.contains(all)).toBe(true);
 	});
 
+	it('is headed by the household’s name, said once', () => {
+		const c = card(summary(budget('larkspur')));
+		const name = screen.getByRole('heading', { level: 3, name: 'The Margin Calls' });
+		expect(name.getAttribute('data-text-role')).toBe('headline');
+		expect(c.textContent!.split('Margin Calls').length - 1).toBe(1);
+		expect(c.textContent).toContain('Going out, before saving anything');
+	});
+
+	it('with no household to name, says what the card is', () => {
+		render(LifestyleCard, { now: NOW, view: { kind: 'loading', source: 'Lifestyle Index' } });
+		screen.getByRole('heading', { level: 3, name: 'What it takes to live here' });
+	});
+
 	it('links to the households side by side (COSTX1)', () => {
 		card(summary(budget('larkspur')));
 		const compare = screen.getByRole('link', { name: 'Compare the households →' });

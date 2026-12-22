@@ -59,7 +59,11 @@
 
 <article class="card" data-card="lifestyle" data-household={h?.slug}>
 	<div class="card-head">
-		<h3 class="card-title" data-text-role="label">What it takes to live here</h3>
+		{#if h}
+			<h3 class="name" data-text-role="headline">The {h.name}</h3>
+		{:else}
+			<h3 class="card-title" data-text-role="label">What it takes to live here</h3>
+		{/if}
 		{#if households.length > 1}
 			<div class="picker" role="group" aria-label="Household">
 				{#each households as x (x.slug)}
@@ -75,7 +79,10 @@
 			</div>
 		{/if}
 	</div>
-	<span class="fiction" data-fiction data-text-role="meta">{FICTION_LABEL}</span>
+	<div class="what">
+		{#if h}<span class="meta kicker" data-text-role="meta">What it takes to live here</span>{/if}
+		<span class="fiction" data-fiction data-text-role="meta">{FICTION_LABEL}</span>
+	</div>
 	{#if h}
 		<div class="body">
 			<div class="half">
@@ -83,11 +90,11 @@
 					><span class="num">{usd(h.burnMonthly)} a month{soFar ? ' so far' : ''}</span></a
 				>
 				{#if h.complete}
-					<p class="sub" data-text-role="label">The {h.name}: going out, before saving anything</p>
+					<p class="sub going-out" data-text-role="label">Going out, before saving anything</p>
 				{:else}
 					<p class="sub" data-text-role="label">
 						<span class="incomplete" data-incomplete>incomplete</span>
-						· The {h.name}: no break-even while {list(h.missing)} can’t be read
+						· no break-even while {list(h.missing)} can’t be read
 					</p>
 				{/if}
 				{#if h.breakEven !== null}
@@ -165,6 +172,15 @@
 		margin: 0;
 		color: var(--text-muted);
 		font-weight: 400;
+	}
+	.name {
+		margin: 0;
+		color: var(--text-primary);
+	}
+	.what {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 var(--v2-s3);
 	}
 	.picker {
 		display: inline-flex;
@@ -366,7 +382,10 @@
 		.body {
 			gap: var(--v2-s2);
 		}
-		.bar {
+		/* The name's height comes from these: the household's own page says them. */
+		.bar,
+		.kicker,
+		.going-out {
 			display: none;
 		}
 		.foot {

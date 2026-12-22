@@ -54,6 +54,22 @@ async function stubSeries(page: Page, now = T0) {
 	);
 }
 
+/** Eight Saturdays to Oct 24, both plants alike: Low until the last two weeks, Very High then High. */
+async function stubWastewater(page: Page) {
+	const sat = Date.parse('2026-10-24T00:00:00.000Z');
+	const rows = ['SARS-CoV-2', 'Influenza A virus', 'RSV'].flatMap((pathogen_target) =>
+		['ID:121', 'ID:118'].flatMap((site) =>
+			Array.from({ length: 8 }, (_, i) => ({
+				site,
+				pathogen_target,
+				week_end: new Date(sat - i * 7 * 24 * H).toISOString().slice(0, 10),
+				site_wval_category: ['High', 'Very High'][i] ?? 'Low'
+			}))
+		)
+	);
+	await page.route(/data\.cdc\.gov/, (r) => r.fulfill(json(rows)));
+}
+
 const box = async (l: Locator) => (await l.boundingBox())!;
 const readout = (chart: Locator) => chart.locator('[data-readout]');
 
@@ -257,6 +273,19 @@ test.describe('1440', () => {
 		await holdsStill(page, chart, card, 0.5);
 	});
 
+	test('chart 12: a wastewater strip reads each block’s week, and holds still', async ({
+		page
+	}) => {
+		await stubWastewater(page);
+		await page.reload();
+		const card = page.locator('[data-card="pathogens"]');
+		const chart = card.getByRole('slider', { name: 'RSV, Novato: 8 weeks to Oct 24' });
+		await holdsStill(page, chart, card, 6.5 / 8);
+		await expect(readout(chart)).toHaveText('Very High · week ending Oct 17');
+		await hoverAt(page, chart, 0.5 / 8);
+		await expect(readout(chart)).toHaveText('Low · week ending Sep 5');
+	});
+
 	test('chart 1: a refresh mid-readout clears it', async ({ page }) => {
 		const card = page.locator('[data-card="weather"]');
 		const chart = card.getByRole('slider');
@@ -372,6 +401,28 @@ test.describe('@phone chart 4', () => {
 			expect(label.x).toBeGreaterThanOrEqual(cardBox.x);
 			expect(label.x + label.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
 			expect(label.y).toBeGreaterThanOrEqual(cardBox.y);
+		}
+	});
+
+	test('@phone a wastewater strip reads by tap, inside its card', async ({ page }) => {
+		await stubWastewater(page);
+		await openPhone(page, '/', page.locator('[data-layout="v2"][data-hydrated="true"]'));
+		const card = page.locator('[data-card="pathogens"]');
+		const toggle = page.locator('[data-section-toggle="outdoors"]');
+		if ((await toggle.getAttribute('aria-expanded')) !== 'true') await fingerTap(page, toggle);
+		for (const name of [
+			'COVID, Novato: 8 weeks to Oct 24',
+			'RSV, Central Marin: 8 weeks to Oct 24'
+		]) {
+			const strip = card.getByRole('slider', { name });
+			const plot = strip.locator('[data-readout-plot]');
+			await plot.scrollIntoViewIfNeeded();
+			const b = await box(plot);
+			await page.touchscreen.tap(b.x + (b.width * 6.5) / 8, b.y + b.height / 2);
+			await expect(readout(strip)).toHaveText('Very High · week ending Oct 17');
+			const [c, label] = [await box(card), await box(readout(strip))];
+			expect(label.x).toBeGreaterThanOrEqual(c.x);
+			expect(label.x + label.width).toBeLessThanOrEqual(c.x + c.width);
 		}
 	});
 

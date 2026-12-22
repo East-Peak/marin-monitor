@@ -80,10 +80,10 @@
 			<ul class="households" aria-label="The households">
 				{#each households as h (h.id)}
 					<li class="household" data-household={h.slug}>
+						<h2 data-text-role="value">The {h.name}</h2>
 						<a class="town hit-44" href="/cost/{h.slug}" data-town-link data-text-role="label"
 							>{h.town} →</a
 						>
-						<h2 data-text-role="label">The {h.name}</h2>
 						<p class="who" data-text-role="meta">{h.who}</p>
 						{#if h.read && h.burnMonthly !== null}
 							<p class="burn num" data-burn data-text-role="value">
@@ -303,7 +303,7 @@
 		border-radius: 8px;
 	}
 	.household h2 {
-		color: var(--text-secondary);
+		color: var(--text-primary);
 		font-weight: 500;
 	}
 	.town {
