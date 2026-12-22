@@ -223,7 +223,7 @@ test('an advisory shows with its Marin scope and leaves at expiry with no refetc
 	await openV2(page);
 	const row = page.locator('[data-slot="advisories"]');
 	await expect(row).toContainText('Coastal Flood Advisory');
-	await expect(row).toContainText('North Bay interior valleys · until Oct 1, 5:00 PM');
+	await expect(row).toContainText('Bay shoreline · until Oct 1, 5:00 PM');
 	expect(alertRequests).toHaveLength(1);
 	expect(new URL(alertRequests[0]).searchParams.get('zone')?.split(',').sort()).toEqual([
 		'CAC041',

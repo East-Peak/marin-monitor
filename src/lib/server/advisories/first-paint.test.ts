@@ -17,6 +17,7 @@ const ALERTS: ParsedAlerts = {
 			messageType: 'Alert',
 			sentAt: NOW - 3_600_000,
 			effectiveAt: NOW - 3_600_000,
+			onsetAt: null,
 			expiresAt: NOW + 3_600_000,
 			endsAt: null,
 			references: [],
