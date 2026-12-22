@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { roleFontPx } from '../../src/lib/dashboard/type-roles';
+import type { PricedLine } from '../../src/lib/lifestyle/model';
 import { offerEnded } from '../../src/lib/lifestyle/price';
-import { RIVIAN_OFFER } from '../../src/lib/lifestyle/rivian-offer';
 import { phoneHeight, stub } from './fixtures/v2-height';
 
 /**
@@ -14,6 +14,7 @@ test.skip(({ baseURL }) => baseURL?.startsWith('https://') ?? false, 'seeded');
 
 interface SeedBudget {
 	town: string;
+	lines: PricedLine[];
 	breakEven: { gross: number } | null;
 }
 const seed = JSON.parse(readFileSync('tests/e2e/fixtures/lifestyle-index.json', 'utf8')) as {
@@ -23,11 +24,24 @@ const usd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 const breakEven = (id: string) =>
 	usd(seed.current.budgets.find((b) => b.town === id)!.breakEven!.gross);
 /**
- * Mill Valley's seeded stale lines (its USDA read), plus Rivian's, once its hand-entered offer has
- * ended: the server enforces that against the clock at every read (COSTDATA-2), so the count
- * moves with the date until a new offer is entered.
+ * Mill Valley's lines the seed left stale, plus those priced from a cited figure whose own end has
+ * since passed: the server enforces that against the clock at every read, so the count moves
+ * with the date.
  */
-const millValleyStale = () => 2 + (offerEnded(RIVIAN_OFFER.validUntil, new Date()) ? 1 : 0);
+const millValleyStale = () =>
+	seed.current.budgets
+		.find((b) => b.town === 'millvalley')!
+		.lines.filter(
+			(l) =>
+				l.availability === 'stale' ||
+				l.inputs.some(
+					(i) =>
+						i.class === 'cited' &&
+						i.availability === 'ok' &&
+						i.validUntil !== undefined &&
+						offerEnded(i.validUntil, new Date())
+				)
+		).length;
 const FICTION = 'fictional household · modelled spending';
 
 /** Every other read fails fast; the Lifestyle Index is the seeded server's own. */

@@ -321,6 +321,8 @@ test.describe('phone 390×844 (MAPX2c)', () => {
 		await expect(status(page, 'airport')).toHaveText(/^FAA · as of \d{1,2}:\d{2} [AP]M$/);
 		expect(airportReads.length).toBeGreaterThan(0);
 
+		// The stubbed quake read is retried for about 4 s first, most of a poll's own 5 s.
+		await settled(page);
 		// On by default: drawn at once; switching it off is the saved choice.
 		await expect.poll(async () => (await settled(page)).synced?.counts['fitness-studios']).toBe(1);
 		await layerRow(page, 'fitness').getByRole('checkbox').uncheck();

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
+import { stubTvIndex } from './fixtures/tv-index';
 
 /**
  * TV Mode E2E Tests
@@ -55,6 +56,7 @@ async function openTv(page: Page) {
 			page.waitForResponse((r) => new URL(r.url()).pathname === path).catch(() => null)
 		])
 	);
+	await stubTvIndex(page);
 	await page.goto('/tv?probe'); // ?probe exposes the map as window.__tvProbeMap
 	await expect(page.locator('[data-screen-id]').first()).toBeVisible();
 	await page.keyboard.press(' ');
