@@ -69,6 +69,7 @@
 
 <style>
 	.card {
+		container: pathogens / inline-size;
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
@@ -166,36 +167,39 @@
 		height: 10px;
 		border-radius: 2px;
 	}
-	/* Phone: one line per plant, the virus named once beside them. A dated level needs its own line. */
+	/* Phone: one line per plant, the virus named once beside them. A dated level needs its own
+	   line, and so does every plant once enlarged text no longer fits one (rem, so it scales). */
 	@media (max-width: 767px) {
-		.table {
-			gap: 8px;
-		}
-		.virus {
-			grid-template-columns: 3.4rem minmax(0, 1fr);
-			gap: 2px 8px;
-		}
-		.name {
-			grid-row: 1 / span 2;
-		}
-		.plant {
-			grid-column: 2;
-			align-items: center;
-		}
-		.plant:not(.long) {
-			grid-template-columns: 5.6rem minmax(0, 1fr) 4.6rem;
-		}
-		.plant:not(.long) .strip {
-			order: 0;
-			grid-column: 2;
-			grid-row: 1;
-		}
-		.plant:not(.long) .level {
-			grid-column: 3;
-		}
-		.key {
-			justify-content: space-between;
-			gap: 2px 6px;
+		@container pathogens (min-width: 18rem) {
+			.table {
+				gap: 8px;
+			}
+			.virus {
+				grid-template-columns: 3.4rem minmax(0, 1fr);
+				gap: 2px 8px;
+			}
+			.name {
+				grid-row: 1 / span 2;
+			}
+			.plant {
+				grid-column: 2;
+				align-items: center;
+			}
+			.plant:not(.long) {
+				grid-template-columns: 5.6rem minmax(0, 1fr) 4.6rem;
+			}
+			.plant:not(.long) .strip {
+				order: 0;
+				grid-column: 2;
+				grid-row: 1;
+			}
+			.plant:not(.long) .level {
+				grid-column: 3;
+			}
+			.key {
+				justify-content: space-between;
+				gap: 2px 6px;
+			}
 		}
 	}
 	@media (min-width: 768px) {
