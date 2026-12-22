@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { WastewaterWeek } from '$lib/api/marin/wastewater';
+import type { RareSample, RareTest, WastewaterWeek } from '$lib/api/marin/wastewater';
 import { wordsText } from './chart-readout';
-import { pathogenRows, weekStops } from './pathogens';
+import { pathogenRows, rareResults, weekStops } from './pathogens';
 
 const week = (weekEnd: string, over: Partial<WastewaterWeek> = {}): WastewaterWeek => ({
 	plant: 'novato',
@@ -81,6 +81,77 @@ describe('weekStops', () => {
 		expect(stops.map((s) => [s.at, wordsText(s.words)])).toEqual([
 			[0.5, 'Very High · week ending Dec 5'],
 			[1.5, 'No level · week ending Dec 12']
+		]);
+	});
+});
+
+describe('rareResults', () => {
+	const NOW = at('2026-12-22T20:00:00Z');
+	const s = (plant: RareSample['plant'], date: string, found = false): RareSample => ({
+		plant,
+		date,
+		found
+	});
+	const clean = [s('novato', '2026-12-14'), s('central', '2026-12-08')];
+	const tests = (over: Partial<Record<RareTest['id'], RareSample[] | null>> = {}): RareTest[] =>
+		(['measles', 'mpox', 'h5'] as const).map((id) => ({ id, samples: clean, ...pick(over, id) }));
+	const pick = (over: Partial<Record<RareTest['id'], RareSample[] | null>>, id: RareTest['id']) =>
+		id in over ? { samples: over[id]! } : {};
+
+	it('one quiet line when nothing is found, dated by plant', () => {
+		expect(rareResults(tests(), NOW)).toEqual({
+			found: [],
+			quiet: [
+				'Also tested, not found: measles, mpox, bird flu (H5). Latest samples: Novato Dec 14, Central Marin Dec 8.'
+			]
+		});
+	});
+
+	it('a hit gets its own row, and leaves the quiet line', () => {
+		const { found, quiet } = rareResults(
+			tests({ h5: [s('novato', '2026-12-14', true), s('central', '2026-12-08')] }),
+			NOW
+		);
+		expect(found).toEqual([
+			{ id: 'h5', label: 'Bird flu (H5)', plants: [{ id: 'novato', text: 'Novato, Dec 14' }] }
+		]);
+		expect(quiet[0]).toContain('not found: measles, mpox. ');
+	});
+
+	it('says when later samples at that plant are clean; another plant does not count', () => {
+		const row = (samples: RareSample[]) => rareResults(tests({ h5: samples }), NOW).found[0].plants;
+		expect(row([s('novato', '2026-12-10', true), s('novato', '2026-12-14')])).toEqual([
+			{ id: 'novato', text: 'Novato, Dec 10, not since' }
+		]);
+		expect(row([s('novato', '2026-12-07', true), s('central', '2026-12-08')])).toEqual([
+			{ id: 'novato', text: 'Novato, Dec 7' }
+		]);
+	});
+
+	it('clears a hit after four weeks without another', () => {
+		const last = (date: string) =>
+			rareResults(tests({ h5: [s('novato', date, true), ...clean] }), NOW).found.length;
+		expect(last('2026-11-24')).toBe(1);
+		expect(last('2026-11-23')).toBe(0);
+	});
+
+	it('never calls an unread or lapsed test clear', () => {
+		const { found, quiet } = rareResults(
+			tests({ measles: null, mpox: [s('novato', '2026-11-20')] }),
+			NOW
+		);
+		expect(found).toEqual([]);
+		expect(quiet).toEqual([
+			'Also tested, not found: bird flu (H5). Latest samples: Novato Dec 14, Central Marin Dec 8.',
+			'No current result: measles, mpox.'
+		]);
+	});
+
+	it('tests with different latest samples are dated apart', () => {
+		const { quiet } = rareResults(tests({ h5: [s('novato', '2026-12-10')] }), NOW);
+		expect(quiet).toEqual([
+			'Also tested, not found: measles, mpox. Latest samples: Novato Dec 14, Central Marin Dec 8.',
+			'Also tested, not found: bird flu (H5). Latest samples: Novato Dec 10.'
 		]);
 	});
 });

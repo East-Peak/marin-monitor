@@ -24,7 +24,7 @@
 	// Their own chunks: the home page's first JS stays inside its budget (phone-js-budget).
 	type Card<T> = Component<{ measured: T; now: number }>;
 	let TrailDirt = $state.raw<Card<OutdoorsView['trails']> | null>(null);
-	let PathogenWatch = $state.raw<Card<OutdoorsView['wastewater']> | null>(null);
+	let PathogenWatch = $state.raw<typeof import('./PathogenWatch.svelte').default | null>(null);
 	let trailsFailed = $state(false);
 	let pathogenFailed = $state(false);
 	onMount(() => {
@@ -470,7 +470,7 @@
 	{/if}
 
 	{#if PathogenWatch}
-		<PathogenWatch measured={view.wastewater} {now} />
+		<PathogenWatch measured={view.wastewater} rare={view.rareTests} {now} />
 	{:else}
 		<article class="card" data-card="pathogens">
 			<p class="muted" data-text-role="body">

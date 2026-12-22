@@ -52,6 +52,14 @@
 	import { fetchHousingDataWithStatus } from '$lib/api/marin/housing';
 	import { readTrailWeatherOrThrow, type TrailWeather } from '$lib/api/marin/trail-weather';
 	import { trailDirt } from '$lib/dashboard/trail-dirt';
+	import {
+		keepLastSamples,
+		readRareTestsOrThrow,
+		RARE_IDS,
+		type PlantId,
+		type RareTest
+	} from '$lib/api/marin/wastewater';
+	import { rareResults } from '$lib/dashboard/pathogens';
 	import { tvIndexData } from '$lib/stores/tv';
 	import type { NewsItem, AirQualityData, TidePrediction } from '$lib/types';
 	import type { CompositeData } from '$lib/types/composite';
@@ -87,6 +95,7 @@
 	let tidePredictions = $state<TidePrediction[]>([]);
 	let streamGauges = $state<StreamGauge[]>([]);
 	let trailWeather = $state.raw<TrailWeather | null>(null);
+	let rareTests = $state.raw<RareTest[]>([]);
 
 	// 311 items from the store (for 311 photo wall and map overlay)
 	const threeOneOneItems = $derived($threeOneOneNews.items ?? []);
@@ -340,6 +349,14 @@
 		);
 	}
 
+	/** A rare virus in one plant's sewage, only while CDC is finding it. */
+	const rareItems = (plant: PlantId): RegionContextItem[] =>
+		rareResults(rareTests, clockMs).found.flatMap((hit) =>
+			hit.plants
+				.filter((p) => p.id === plant)
+				.map((p) => ({ label: `${hit.label} in sewage`, value: p.text }))
+		);
+
 	const regionContext = $derived.by((): RegionContextItem[] => {
 		const viewId = activeMapViewId;
 
@@ -386,7 +403,7 @@
 		}
 
 		if (viewId === 'central') {
-			const items: RegionContextItem[] = [];
+			const items = rareItems('central');
 			const bounds = REGION_BOUNDS.central;
 			const centralStudios = (fitnessData?.current?.studios ?? []).filter((s) =>
 				inBounds(s.lat, s.lon, bounds)
@@ -413,7 +430,7 @@
 		}
 
 		if (viewId === 'north') {
-			const items: RegionContextItem[] = [];
+			const items = rareItems('novato');
 			const bounds = REGION_BOUNDS.north;
 			const northGas = (gasData?.current?.stations ?? []).filter((s) =>
 				inBounds(s.lat, s.lon, bounds)
@@ -638,12 +655,14 @@
 		const housing = await fetchHousingDataWithStatus();
 		applyResult('housing', housing, (v) => (housingData = v), errors);
 
-		const [aqiResult, tidesResult, streamsResult, trailResult] = await Promise.allSettled([
-			fetchAirQuality(),
-			fetchTidePredictions(),
-			fetchStreamGauges(),
-			readTrailWeatherOrThrow()
-		]);
+		const [aqiResult, tidesResult, streamsResult, trailResult, rareResult] =
+			await Promise.allSettled([
+				fetchAirQuality(),
+				fetchTidePredictions(),
+				fetchStreamGauges(),
+				readTrailWeatherOrThrow(),
+				readRareTestsOrThrow()
+			]);
 
 		if (aqiResult.status === 'fulfilled') aqiData = aqiResult.value;
 		else errors.push(`aqi: ${(aqiResult.reason as Error)?.message ?? aqiResult.reason}`);
@@ -659,6 +678,14 @@
 		trailWeather = trailResult.status === 'fulfilled' ? trailResult.value : null;
 		if (trailResult.status === 'rejected')
 			errors.push(`trails: ${(trailResult.reason as Error)?.message ?? trailResult.reason}`);
+
+		const tests =
+			rareResult.status === 'fulfilled'
+				? rareResult.value.tests
+				: RARE_IDS.map((id) => ({ id, samples: null }));
+		rareTests = keepLastSamples(tests, rareTests);
+		const unread = tests.filter((t) => !t.samples).map((t) => t.id);
+		if (unread.length) errors.push(`wastewater: no answer for ${unread.join(', ')}`);
 	}
 
 	let refreshInFlight = false;

@@ -6,6 +6,11 @@ All notable changes to Marin Monitor are documented here.
 
 ## 2026-12-22
 
+### Added — Pathogen Watch names rarer viruses when CDC finds them
+
+- **Measles, mpox and bird flu (H5) share one quiet line while CDC's Marin samples are clear**, dated by plant. A hit gets its own row, and a line on the TV, until four weeks pass without another. CDC only says found or not found for these, so they have no level.
+- **An unread or lapsed test says so, never "not found"**, and one failed read hides neither the others nor the weekly levels. Mpox reads clear only when both clades do.
+
 ### Fixed — Weather alerts say when they start, and which shore floods
 
 - **An alert issued for later says "starts …" before "until …"** on the phone, the desktop chips and in its details. A warning for tomorrow noon used to read as if it were in force.

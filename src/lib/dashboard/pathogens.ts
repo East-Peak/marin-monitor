@@ -3,7 +3,13 @@
  * The plants have different baselines, so there is no county number, and CDC's weekly
  * levels jump too much to call a trend: eight weeks are drawn and the reader judges.
  */
-import type { PlantId, VirusId, WastewaterLevel, WastewaterWeek } from '$lib/api/marin/wastewater';
+import type {
+	PlantId,
+	RareTest,
+	VirusId,
+	WastewaterLevel,
+	WastewaterWeek
+} from '$lib/api/marin/wastewater';
 import type { ReadoutStop } from './chart-readout';
 import { pacificDate } from './pacific-time';
 
@@ -99,3 +105,65 @@ export const weekStops = (strip: PlantLevel['strip']): ReadoutStop[] =>
 		y: null,
 		words: { lead: '', figure: w.level ?? 'No level', tail: `week ending ${weekName(w.weekEnd)}` }
 	}));
+
+const latestDate = (samples: readonly { date: string }[]): string | null =>
+	samples.reduce<string | null>((a, s) => (a === null || s.date > a ? s.date : a), null);
+
+const RARE_NAMES: Record<RareTest['id'], string> = {
+	measles: 'Measles',
+	mpox: 'Mpox',
+	h5: 'Bird flu (H5)'
+};
+
+export interface RareHit {
+	id: RareTest['id'];
+	label: string;
+	plants: { id: PlantId; text: string }[];
+}
+
+/**
+ * The viruses CDC only answers yes or no for. A hit has a row until four weeks pass without
+ * another; the rest share a quiet line, which names a test only if it has a recent sample.
+ */
+export function rareResults(
+	tests: readonly RareTest[],
+	now: number
+): { found: RareHit[]; quiet: string[] } {
+	const today = utc(pacificDate(now));
+	const found: RareHit[] = [];
+	const clear = new Map<string, string[]>();
+	const unknown: string[] = [];
+	for (const { id, samples } of tests) {
+		const recent = (samples ?? []).filter((s) => today - utc(s.date) <= LAST_KNOWN_DAYS * DAY_MS);
+		const plants = PLANTS.map((plant) => {
+			const own = recent.filter((s) => s.plant === plant.id);
+			return {
+				...plant,
+				latest: latestDate(own),
+				hit: latestDate(own.filter((s) => s.found))
+			};
+		});
+		const hits = plants.flatMap((p) =>
+			p.hit
+				? [
+						{
+							id: p.id,
+							text: `${p.name}, ${weekName(p.hit)}${p.latest! > p.hit ? ', not since' : ''}`
+						}
+					]
+				: []
+		);
+		const name = id === 'h5' ? 'bird flu (H5)' : id;
+		const sampled = plants.flatMap((p) => (p.latest ? [`${p.name} ${weekName(p.latest)}`] : []));
+		if (hits.length) found.push({ id, label: RARE_NAMES[id], plants: hits });
+		else if (sampled.length) {
+			const dates = sampled.join(', ');
+			clear.set(dates, [...(clear.get(dates) ?? []), name]);
+		} else unknown.push(name);
+	}
+	const quiet = [...clear].map(
+		([dates, names]) => `Also tested, not found: ${names.join(', ')}. Latest samples: ${dates}.`
+	);
+	if (unknown.length) quiet.push(`No current result: ${unknown.join(', ')}.`);
+	return { found, quiet };
+}

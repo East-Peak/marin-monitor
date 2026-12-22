@@ -1,9 +1,15 @@
 <script lang="ts">
-	import { WASTEWATER_LEVELS, type WastewaterRead } from '$lib/api/marin/wastewater';
+	import {
+		RARE_IDS,
+		WASTEWATER_LEVELS,
+		type RareRead,
+		type WastewaterRead
+	} from '$lib/api/marin/wastewater';
 	import type { Measured } from '$lib/dashboard/measured';
 	import {
 		newestWeek,
 		pathogenRows,
+		rareResults,
 		weekName,
 		weekStops,
 		type PlantLevel
@@ -11,10 +17,24 @@
 	import CardSource from './CardSource.svelte';
 	import ChartReadout from './ChartReadout.svelte';
 
-	let { measured, now }: { measured: Measured<WastewaterRead>; now: number } = $props();
+	let {
+		measured,
+		rare,
+		now
+	}: { measured: Measured<WastewaterRead>; rare: Measured<RareRead>; now: number } = $props();
 
 	const weeks = $derived(measured.kind === 'value' ? measured.value.weeks : []);
 	const rows = $derived(pathogenRows(weeks, now));
+	const results = $derived(
+		rareResults(
+			rare.kind === 'value'
+				? rare.value.tests
+				: rare.kind === 'loading'
+					? []
+					: RARE_IDS.map((id) => ({ id, samples: null })),
+			now
+		)
+	);
 	const newest = $derived(newestWeek(weeks));
 
 	const step = (level: PlantLevel['level']) => (level ? WASTEWATER_LEVELS.indexOf(level) + 1 : 0);
@@ -28,6 +48,20 @@
 		{/if}
 	</div>
 
+	{#if results.found.length}
+		<div class="rare">
+			{#each results.found as hit (hit.id)}
+				<p class="hit" data-rare={hit.id} data-text-role="body">
+					{hit.label} found in
+					<span class="meta">{hit.plants.map((p) => p.text).join(' · ')}</span>
+				</p>
+			{/each}
+			<p class="meta" data-text-role="meta">
+				Found means traces in sewage, not a confirmed case.{#if results.found.some((h) => h.id === 'h5')}
+					{' '}Bird flu can also come from animals or milk.{/if}
+			</p>
+		</div>
+	{/if}
 	{#if rows.length}
 		<div class="table">
 			{#each rows as row (row.id)}
@@ -73,14 +107,23 @@
 				<span><i data-step={i + 1}></i>{level}</span>
 			{/each}
 		</p>
-		<p class="meta" data-text-role="meta">
-			CDC compares each plant with its own quiet periods. High doesn't mean unusual, and it isn't a
-			count of sick people. Las Gallinas, Sausalito–Marin City and Mill Valley have no current data.
-		</p>
 	{:else if measured.kind === 'loading'}
 		<p class="meta" data-text-role="body">Loading wastewater levels…</p>
 	{:else}
 		<p class="meta" data-text-role="body">Wastewater levels unavailable</p>
+	{/if}
+	{#if rows.length || results.quiet.length}
+		<div class="notes meta" data-text-role="meta">
+			{#if results.quiet.length}<p data-rare-quiet>{results.quiet.join(' ')}</p>{/if}
+			{#if rows.length}
+				<p>
+					High is against each plant's own quiet periods. It isn't a count of sick people.
+					<span class="says"
+						>Las Gallinas, Sausalito–Marin City and Mill Valley have no current data.</span
+					>
+				</p>
+			{/if}
+		</div>
 	{/if}
 	<CardSource lines={[{ measured, verb: 'checked' }]} {now} />
 </article>
@@ -114,6 +157,15 @@
 	.old .level {
 		margin: 0;
 		color: var(--text-muted);
+	}
+	.rare {
+		display: grid;
+		gap: 4px;
+		padding-left: 10px;
+		border-left: 4px solid #fbbf24;
+	}
+	.hit {
+		margin: 0;
 	}
 	.table {
 		display: grid;
@@ -180,6 +232,13 @@
 		justify-content: space-between;
 		margin-top: -6px;
 	}
+	.notes {
+		display: grid;
+		gap: 4px;
+	}
+	.notes p {
+		margin: 0;
+	}
 	.key {
 		display: flex;
 		flex-wrap: wrap;
@@ -198,6 +257,9 @@
 	/* Phone: one line per plant, the virus named once beside them. A dated level needs its own
 	   line, and so does every plant once enlarged text no longer fits one (rem, so it scales). */
 	@media (max-width: 767px) {
+		.card {
+			gap: 9px;
+		}
 		@container pathogens (min-width: 18rem) {
 			.table {
 				gap: 8px;
@@ -231,7 +293,8 @@
 				max-width: none;
 			}
 			.axis,
-			.key .says {
+			.key .says,
+			.notes .says {
 				display: none;
 			}
 			.key {

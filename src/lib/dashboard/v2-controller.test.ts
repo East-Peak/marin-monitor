@@ -19,6 +19,7 @@ const fetchers = vi.hoisted(() => ({
 	marine: vi.fn(),
 	trails: vi.fn(),
 	wastewater: vi.fn(),
+	rareTests: vi.fn(),
 	fires: vi.fn(),
 	quakesWeek: vi.fn(),
 	air: vi.fn(),
@@ -64,7 +65,8 @@ vi.mock('$lib/api/marin/trail-weather', async (orig) => ({
 }));
 vi.mock('$lib/api/marin/wastewater', async (orig) => ({
 	...(await orig<typeof import('$lib/api/marin/wastewater')>()),
-	readWastewaterOrThrow: fetchers.wastewater
+	readWastewaterOrThrow: fetchers.wastewater,
+	readRareTestsOrThrow: fetchers.rareTests
 }));
 vi.mock('$lib/api/marin/marine', async (orig) => ({
 	...(await orig<object>()),
@@ -800,6 +802,36 @@ describe('createDashboardV2Controller', () => {
 		await c.ensure('wastewater');
 		expect(get(c.wastewater)).toEqual(read);
 		expect(get(c.datasetOutcomes).wastewater).toEqual({ kind: 'live', observedAt: NOW - 60_000 });
+	});
+
+	it('the yes/no virus tests are their own read: failed levels do not hold back a hit', async () => {
+		const read = { tests: [], checkedAt: NOW - 60_000 };
+		fetchers.wastewater.mockRejectedValue(new Error('503'));
+		fetchers.rareTests.mockResolvedValue(read);
+		const c = controller();
+		await c.start();
+		await c.ensure('wastewater');
+		await c.ensure('wastewater-tests');
+		expect(get(c.wastewater)).toBeNull();
+		expect(get(c.rareTests)).toEqual(read);
+	});
+
+	it('a virus test that goes unread keeps its last samples, so a hit ages out by its own date', async () => {
+		const hit = [{ plant: 'novato', date: '2026-12-14', found: true }];
+		const read = (h5: unknown, measles: unknown) => ({
+			tests: [
+				{ id: 'measles', samples: measles },
+				{ id: 'h5', samples: h5 }
+			],
+			checkedAt: NOW - 60_000
+		});
+		fetchers.rareTests.mockResolvedValueOnce(read(hit, null)).mockResolvedValueOnce(read(null, []));
+		const c = controller();
+		await c.start();
+		await c.ensure('wastewater-tests');
+		await c.refresh({ force: true });
+		expect(fetchers.rareTests).toHaveBeenCalledTimes(2);
+		expect(get(c.rareTests)?.tests).toEqual(read(hit, []).tests);
 	});
 
 	it('trail weather loads only through ensure, timed by our check', async () => {

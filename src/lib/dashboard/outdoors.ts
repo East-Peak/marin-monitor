@@ -11,7 +11,7 @@ import type { FireRead, HiddenFire, V2Fire } from '$lib/api/marin/calfire';
 import type { MarineForecastRead } from '$lib/api/marin/marine';
 import type { EarthquakeRead } from '$lib/api/marin/usgs';
 import type { TrailWeather } from '$lib/api/marin/trail-weather';
-import type { WastewaterRead } from '$lib/api/marin/wastewater';
+import type { RareRead, WastewaterRead } from '$lib/api/marin/wastewater';
 import type { HourlyForecast, HourlyPop, TideEvent } from '$lib/weather/brief';
 import type { BriefCard, BriefState } from './brief-store';
 import { stationColumns, stationKey } from './brief-desktop';
@@ -31,6 +31,7 @@ export const SURF_SOURCE = 'Open-Meteo marine forecast';
 export const AIR_SOURCE = 'AirNow';
 export const TRAIL_SOURCE = 'Open-Meteo rain and drying';
 export const WASTEWATER_SOURCE = 'CDC wastewater levels';
+export const RARE_SOURCE = 'CDC wastewater tests';
 
 /** Each read refreshes with the page (5 min); 30 min is several missed cycles. */
 export const OUTDOORS_MAX_AGE_MS = 30 * 60_000;
@@ -42,7 +43,8 @@ export const OUTDOORS_DATASETS = {
 	quakes: { id: 'quakes-week', name: 'USGS earthquakes, 7 days' },
 	air: { id: 'air-quality', name: 'AirNow current AQI' },
 	trails: { id: 'trails', name: TRAIL_SOURCE },
-	wastewater: { id: 'wastewater', name: WASTEWATER_SOURCE }
+	wastewater: { id: 'wastewater', name: WASTEWATER_SOURCE },
+	rareTests: { id: 'wastewater-tests', name: RARE_SOURCE }
 } as const;
 
 const HOURS_SHOWN = 24;
@@ -304,6 +306,7 @@ export interface OutdoorsInput {
 	air: AirQualityRead | null;
 	trails: TrailWeather | null;
 	wastewater: WastewaterRead | null;
+	rareTests: RareRead | null;
 	outcomes: Readonly<Record<string, DatasetFetch>>;
 	now: number;
 }
@@ -341,6 +344,7 @@ export interface OutdoorsView {
 	};
 	trails: Measured<TrailWeather>;
 	wastewater: Measured<WastewaterRead>;
+	rareTests: Measured<RareRead>;
 	status: SectionPresentation;
 }
 
@@ -395,6 +399,12 @@ export function outdoorsView(input: OutdoorsInput): OutdoorsView {
 			D.wastewater.name,
 			input.outcomes[D.wastewater.id],
 			OUTDOORS_MAX_AGE_MS
+		),
+		rareTests: datasetEntry(
+			D.rareTests.id,
+			D.rareTests.name,
+			input.outcomes[D.rareTests.id],
+			OUTDOORS_MAX_AGE_MS
 		)
 	};
 	const forecast = measuredFromEntry(
@@ -429,6 +439,7 @@ export function outdoorsView(input: OutdoorsInput): OutdoorsView {
 		WASTEWATER_SOURCE,
 		now
 	);
+	const rareTests = measuredFromEntry(entries.rareTests, input.rareTests, RARE_SOURCE, now);
 	const periods = forecast.kind === 'value' ? forecast.value.periods : [];
 	const station = brief?.stationForecast;
 	const stationSettled =
@@ -436,9 +447,17 @@ export function outdoorsView(input: OutdoorsInput): OutdoorsView {
 	const stationReady = stationSettled && (!!brief?.history.value || !!station?.value);
 	const tideEvents = tides.kind === 'value' ? tides.value : [];
 	const all = Object.values(entries);
-	const valued = [forecast, tides, marine, fires, quakes, air, trails, wastewater].filter(
-		(m) => m.kind === 'value'
-	).length;
+	const valued = [
+		forecast,
+		tides,
+		marine,
+		fires,
+		quakes,
+		air,
+		trails,
+		wastewater,
+		rareTests
+	].filter((m) => m.kind === 'value').length;
 	return {
 		forecast: {
 			measured: forecast,
@@ -477,6 +496,7 @@ export function outdoorsView(input: OutdoorsInput): OutdoorsView {
 		},
 		trails,
 		wastewater,
+		rareTests,
 		status: presentSection(all, { total: valued, matching: valued }, now)
 	};
 }

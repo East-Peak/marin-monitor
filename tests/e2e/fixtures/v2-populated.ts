@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { stubRareTests } from './rare-tests';
 import { stubTrailWeather } from './trail-weather';
 import { SOURCES, reportingSnapshot } from './v2-reporting';
 
@@ -55,6 +56,7 @@ export async function stubOutdoors(page: Page, now = Date.now()) {
 			)
 		)
 	);
+	await stubRareTests(page, now);
 	await stubTrailWeather(page, now);
 	await page.route(/marine-api\.open-meteo\.com/, (r) =>
 		r.fulfill(

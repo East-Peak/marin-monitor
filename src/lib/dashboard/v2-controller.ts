@@ -5,7 +5,7 @@
  * feed/article/geocode chain), owns the news store while mounted, and
  * exposes per-source status whose provenance comes from the values.
  */
-import { derived, writable, type Readable, type Writable } from 'svelte/store';
+import { get, derived, writable, type Readable, type Writable } from 'svelte/store';
 import { news } from '$lib/stores/news';
 import type { StoreClaim } from '$lib/stores/ownership';
 import type { HeadingRead } from './cam-heading';
@@ -36,7 +36,7 @@ import { readMarineForecastOrThrow, type MarineForecastRead } from '$lib/api/mar
 import { readAirQualityOrThrow, type AirQualityRead } from '$lib/api/marin/airnow';
 import { readEarthquakesWeekOrThrow, type EarthquakeRead } from '$lib/api/marin/usgs';
 import type { TrailWeather } from '$lib/api/marin/trail-weather';
-import type { WastewaterRead } from '$lib/api/marin/wastewater';
+import type { RareRead, WastewaterRead } from '$lib/api/marin/wastewater';
 import { fetchHealthReport, type HealthReportJson } from '$lib/api/marin/health-report';
 import { fetchMarinAdvisories } from '$lib/api/marin/nws-advisories';
 import { fetchHourlyPopOrThrow } from '$lib/api/marin/nws-hourly';
@@ -309,6 +309,19 @@ function outdoorsDatasets(stores: OutdoorsStores): DatasetDef[] {
 			// When we asked. Each level carries its own week, and the card ages it from that.
 			observedAtOf: (d) => isoOrNull(d.checkedAt),
 			maxAgeMs: OUTDOORS_MAX_AGE_MS
+		}),
+		dataset<RareRead>({
+			...D.rareTests,
+			tier: 'detail',
+			load: async (signal) => {
+				const cdc = await import('$lib/api/marin/wastewater');
+				const read = await cdc.readRareTestsOrThrow({ signal });
+				const tests = cdc.keepLastSamples(read.tests, get(stores.rareTests)?.tests);
+				return { ok: true, data: { ...read, tests }, dataSource: 'live' };
+			},
+			commit: (d) => stores.rareTests.set(d),
+			observedAtOf: (d) => isoOrNull(d.checkedAt),
+			maxAgeMs: OUTDOORS_MAX_AGE_MS
 		})
 	];
 }
@@ -415,6 +428,7 @@ interface OutdoorsStores {
 	airQuality: Writable<AirQualityRead | null>;
 	trails: Writable<TrailWeather | null>;
 	wastewater: Writable<WastewaterRead | null>;
+	rareTests: Writable<RareRead | null>;
 }
 
 export const BRIEF_FETCHERS: BriefFetchers = {
@@ -553,6 +567,7 @@ export interface DashboardV2Controller {
 	airQuality: Readable<AirQualityRead | null>;
 	trails: Readable<TrailWeather | null>;
 	wastewater: Readable<WastewaterRead | null>;
+	rareTests: Readable<RareRead | null>;
 	/** Cost & Character's own reads, loaded through ensure(COST_DATASETS.*.id). */
 	cost: Readable<CostReads>;
 	/** News & Civic's and Events' own reads, loaded through ensure(CIVIC_DATASETS / EVENTS_DATASETS). */
@@ -581,7 +596,8 @@ export function createDashboardV2Controller(deps: ControllerDeps): DashboardV2Co
 		quakesWeek: writable(null),
 		airQuality: writable(null),
 		trails: writable(null),
-		wastewater: writable(null)
+		wastewater: writable(null),
+		rareTests: writable(null)
 	};
 	const cost = writable<CostReads>({
 		composite: null,
@@ -793,6 +809,7 @@ export function createDashboardV2Controller(deps: ControllerDeps): DashboardV2Co
 		airQuality: { subscribe: outdoors.airQuality.subscribe },
 		trails: { subscribe: outdoors.trails.subscribe },
 		wastewater: { subscribe: outdoors.wastewater.subscribe },
+		rareTests: { subscribe: outdoors.rareTests.subscribe },
 		cost: { subscribe: cost.subscribe },
 		civic: { subscribe: civic.subscribe },
 		datasetOutcomes: registry.outcomes,
