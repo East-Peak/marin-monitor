@@ -464,6 +464,15 @@ test.describe('@phone chart 4', () => {
 		page
 	}) => {
 		const c = page.locator('[data-card="surf"]').getByRole('slider');
+		// WebKit undoes a scripted scroll made while the page is still growing, and the cards below
+		// load on their own: wait until its height has held for half a second.
+		await page.evaluate(async () => {
+			const height = () => document.documentElement.scrollHeight;
+			for (let last = height(), since = performance.now(); performance.now() - since < 500; ) {
+				await new Promise(requestAnimationFrame);
+				if (height() !== last) [last, since] = [height(), performance.now()];
+			}
+		});
 		await c.scrollIntoViewIfNeeded();
 		const b = await box(c);
 		const y = b.y + b.height / 2;
