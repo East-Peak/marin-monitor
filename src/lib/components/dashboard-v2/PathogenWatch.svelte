@@ -37,14 +37,22 @@
 						>
 							<span class="meta" data-text-role="meta">{p.name}</span>
 							<span class="level" data-text-role="body">{p.text}</span>
-							<span class="strip" role="img" aria-label="Last 8 weeks: {history(p)}">
-								{#each p.strip as w (w.weekEnd)}
-									<i
-										data-step={step(w.level)}
-										title="{weekName(w.weekEnd)}: {w.level ?? 'no level'}"
-									></i>
-								{/each}
-							</span>
+							{#if p.strip.length}
+								<span
+									class="strip"
+									role="img"
+									aria-label="{p.strip.length} weeks to {weekName(
+										p.strip[p.strip.length - 1].weekEnd
+									)}: {history(p)}"
+								>
+									{#each p.strip as w (w.weekEnd)}
+										<i
+											data-step={step(w.level)}
+											title="{weekName(w.weekEnd)}: {w.level ?? 'no level'}"
+										></i>
+									{/each}
+								</span>
+							{/if}
 						</div>
 					{/each}
 				</section>

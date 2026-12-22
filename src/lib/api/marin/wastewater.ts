@@ -28,11 +28,18 @@ export interface WastewaterRead {
 const own = <T extends object>(map: T, key: unknown): T[keyof T] | null =>
 	typeof key === 'string' && Object.hasOwn(map, key) ? map[key as keyof T] : null;
 
+/** A real calendar date (not month 13 or Feb 30), or null. */
+function calendarDate(value: unknown): string | null {
+	const date = /^\d{4}-\d{2}-\d{2}/.exec(String(value))?.[0];
+	const ms = date ? Date.parse(`${date}T00:00:00Z`) : NaN;
+	return date && Number.isFinite(ms) && new Date(ms).toISOString().startsWith(date) ? date : null;
+}
+
 function parseWeek(row: Record<string, unknown>): WastewaterWeek | null {
 	const plant = own(PLANTS, row.site);
 	const virus = own(VIRUSES, row.pathogen_target);
 	const level = WASTEWATER_LEVELS.find((l) => l === row.site_wval_category);
-	const weekEnd = /^\d{4}-\d{2}-\d{2}/.exec(String(row.week_end))?.[0];
+	const weekEnd = calendarDate(row.week_end);
 	return plant && virus && level && weekEnd ? { plant, virus, weekEnd, level } : null;
 }
 

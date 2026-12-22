@@ -25,7 +25,7 @@ describe('PathogenWatch', () => {
 		expect(novato?.querySelector('.level')?.textContent).toBe('High');
 		expect(novato?.querySelectorAll('.strip i')).toHaveLength(8);
 		expect(novato?.querySelector('.strip')?.getAttribute('aria-label')).toMatch(
-			/Nov 28 no level, Dec 5 Low, Dec 12 High$/
+			/^8 weeks to Dec 12: .*Nov 28 no level, Dec 5 Low, Dec 12 High$/
 		);
 		expect(c.textContent).toContain("High doesn't mean unusual");
 	});

@@ -57,7 +57,8 @@ describe('pathogenRows', () => {
 		});
 		expect(covid(weeks, at('2027-01-10T08:00:00Z'))).toMatchObject({
 			text: 'No current data, last reported Dec 12',
-			current: false
+			current: false,
+			strip: []
 		});
 	});
 

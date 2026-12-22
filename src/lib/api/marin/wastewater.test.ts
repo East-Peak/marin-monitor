@@ -50,7 +50,9 @@ describe('readWastewaterOrThrow (CDC weekly levels)', () => {
 			row({ site_wval_category: 'Limited Data', week_end: '2026-11-28' }),
 			row({ site: 'ID:2139' }),
 			row({ pathogen_target: 'Measles' }),
-			row({ week_end: 'soon' })
+			row({ week_end: 'soon' }),
+			row({ week_end: '2026-13-05' }),
+			row({ week_end: '2026-02-30' })
 		]);
 		expect((await readWastewaterOrThrow()).weeks).toHaveLength(1);
 	});

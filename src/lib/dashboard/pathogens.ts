@@ -29,6 +29,7 @@ export interface PlantLevel {
 	/** What the row says, dated whenever the level isn't from the newest week. */
 	text: string;
 	current: boolean;
+	/** The weeks to the newest one; empty once the level is too old to show. */
 	strip: { weekEnd: string; level: WastewaterLevel | null }[];
 }
 
@@ -54,16 +55,16 @@ function describe(
 	latest: WastewaterWeek | undefined,
 	newest: string,
 	now: number
-): Pick<PlantLevel, 'text' | 'current'> {
-	if (!latest) return { text: 'No level reported', current: false };
+): Pick<PlantLevel, 'text' | 'current'> & { drop: boolean } {
+	if (!latest) return { text: 'No level reported', current: false, drop: true };
 	const age = (utc(pacificDate(now)) - utc(latest.weekEnd)) / DAY_MS;
 	const day = weekName(latest.weekEnd);
 	if (age > LAST_KNOWN_DAYS)
-		return { text: `No current data, last reported ${day}`, current: false };
+		return { text: `No current data, last reported ${day}`, current: false, drop: true };
 	if (age > CURRENT_DAYS)
-		return { text: `Was ${latest.level}, week ending ${day}`, current: false };
+		return { text: `Was ${latest.level}, week ending ${day}`, current: false, drop: false };
 	const behind = latest.weekEnd < newest ? `, week ending ${day}` : '';
-	return { text: `${latest.level}${behind}`, current: true };
+	return { text: `${latest.level}${behind}`, current: true, drop: false };
 }
 
 export function pathogenRows(weeks: readonly WastewaterWeek[], now: number): PathogenRow[] {
@@ -79,11 +80,12 @@ export function pathogenRows(weeks: readonly WastewaterWeek[], now: number): Pat
 			const own = weeks.filter((w) => w.virus === id && w.plant === plant.id);
 			const byWeek = new Map(own.map((w) => [w.weekEnd, w.level]));
 			const latest = own.find((w) => w.weekEnd === newestWeek(own));
+			const { drop, ...reading } = describe(latest, newest, now);
 			return {
 				...plant,
 				level: latest?.level ?? null,
-				...describe(latest, newest, now),
-				strip: shown.map((weekEnd) => ({ weekEnd, level: byWeek.get(weekEnd) ?? null }))
+				...reading,
+				strip: drop ? [] : shown.map((weekEnd) => ({ weekEnd, level: byWeek.get(weekEnd) ?? null }))
 			};
 		})
 	}));
