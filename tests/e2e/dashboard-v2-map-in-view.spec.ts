@@ -244,8 +244,27 @@ test.describe('desktop 1440×900', () => {
 		page
 	}) => {
 		await open(page);
-		await panel(page).locator('[data-in-view-row="quake:usgs-nc1"]').click();
-		await panel(page).getByRole('button', { name: 'Hide' }).click();
+		// Both clicks from inside the page: on a busy machine the 600 ms flight can land between two
+		// Playwright clicks, and Hide after a landing rightly leaves the map where it is.
+		const row = await panel(page).locator('[data-in-view-row="quake:usgs-nc1"]').elementHandle();
+		const hide = await panel(page).getByRole('button', { name: 'Hide' }).elementHandle();
+		const hiddenMidFlight = await page.evaluate(
+			async ([row, hide]) => {
+				const map = (
+					window as unknown as {
+						__v2ProbeMap: { once(e: 'movestart', f: () => void): void; isMoving(): boolean };
+					}
+				).__v2ProbeMap;
+				const takeOff = new Promise<void>((done) => map.once('movestart', done));
+				(row as HTMLElement).click();
+				await takeOff;
+				const flying = map.isMoving();
+				(hide as HTMLElement).click();
+				return flying;
+			},
+			[row, hide]
+		);
+		expect(hiddenMidFlight).toBe(true);
 		await expect.poll(() => padRight(page)).toBe(0);
 		const map = (await page.locator('.v2-map-canvas').boundingBox())!;
 		await expect

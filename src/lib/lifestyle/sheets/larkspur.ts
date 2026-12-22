@@ -1,4 +1,4 @@
-/** Larkspur strivers: fictional household · modelled spending. Approved 2026-10-20. */
+/** The Margin Calls, Larkspur: fictional household · modelled spending. Approved 2026-10-20. */
 import type { HouseholdSheet, LineSpec } from '../model';
 import {
 	asGift,
@@ -375,7 +375,7 @@ const lines: LineSpec[] = [
 export const larkspur: HouseholdSheet = {
 	id: 'larkspur',
 	version: '2026-11-13',
-	name: 'Larkspur strivers',
+	name: 'Margin Calls',
 	town: 'Larkspur',
 	who: '2 adults (42, 41): SF finance, and the shop; kids 9 and 6',
 	status: 'mfj',

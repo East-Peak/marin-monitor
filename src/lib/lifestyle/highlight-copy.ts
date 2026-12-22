@@ -6,6 +6,7 @@
 import { PACIFIC } from '$lib/dashboard/pacific-time';
 import { THRESHOLDS, type Fact } from './highlights';
 import type { Section } from './model';
+import { SHEETS } from './sheets';
 
 export interface Highlight {
 	/** Stable within a household's list: the template, and its line or section. */
@@ -38,20 +39,12 @@ const short = (label: string) => {
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
 const count = (n: number) => COUNT[n] ?? String(n);
 
-/** Each household as a sentence names it, and whether its verb is plural. */
-const WHO: Readonly<Record<string, { readonly the: string; readonly plural: boolean }>> = {
-	larkspur: { the: 'the Larkspur strivers', plural: true },
-	millvalley: { the: 'the Mill Valley wellness family', plural: false },
-	ross: { the: 'the Ross old-money family', plural: false }
+/** The household as a sentence names it: "the Margin Calls". Every name takes a plural verb. */
+const the = (town: string) => {
+	const sheet = SHEETS.find((s) => s.id === town);
+	if (!sheet) throw new Error(`No sentence name for household ${town}`);
+	return `the ${sheet.name}`;
 };
-const who = (town: string) => {
-	const w = WHO[town];
-	if (!w) throw new Error(`No sentence name for household ${town}`);
-	return w;
-};
-/** The household, then its verb: "the Larkspur strivers need", "the Ross old-money family needs". */
-const does = (town: string, verb: string) =>
-	`${who(town).the} ${who(town).plural ? verb : `${verb}s`}`;
 
 /** What a household does in a section: "spend the most on the kids", "give the most". */
 const ON: Readonly<Record<Section, string>> = {
@@ -69,9 +62,9 @@ const ON: Readonly<Record<Section, string>> = {
 	business: 'on the business'
 };
 const most = (town: string, s: Section) =>
-	s === 'giving' ? `${does(town, 'give')} the most` : `${does(town, 'spend')} the most ${ON[s]}`;
+	s === 'giving' ? `${the(town)} give the most` : `${the(town)} spend the most ${ON[s]}`;
 const anything = (town: string, s: Section) =>
-	s === 'giving' ? `${does(town, 'give')} anything` : `${does(town, 'spend')} anything ${ON[s]}`;
+	s === 'giving' ? `${the(town)} give anything` : `${the(town)} spend anything ${ON[s]}`;
 
 function words(f: Fact): string {
 	switch (f.template) {
@@ -83,7 +76,7 @@ function words(f: Fact): string {
 					? `Of our ${count(f.of)} households`
 					: `Of the ${count(f.compared)} households priced in full this week`;
 			return f.runnerUp
-				? `${among}, ${most(f.town, f.section)}: ${usd(f.monthly)} a month, ${times(f.monthly / f.runnerUp.monthly)}× ${who(f.runnerUp.town).the}.`
+				? `${among}, ${most(f.town, f.section)}: ${usd(f.monthly)} a month, ${times(f.monthly / f.runnerUp.monthly)}× ${the(f.runnerUp.town)}.`
 				: `${among}, only ${anything(f.town, f.section)}: ${usd(f.monthly)} a month.`;
 		}
 		case 'mover': {
@@ -109,11 +102,11 @@ function words(f: Fact): string {
 		case 'moversNotComparable':
 			return 'Movers: not enough comparable history yet.';
 		case 'breakEvenVsMedian':
-			return `To break even, ${does(f.town, 'need')} ${times(f.ratio)}× ${f.anchor.label} (${usd(f.anchor.value)} a year, before tax).`;
+			return `To break even, ${the(f.town)} need ${times(f.ratio)}× ${f.anchor.label} (${usd(f.anchor.value)} a year, before tax).`;
 		case 'earnerVsTeacher':
 			return `The main earner would need ${usd(f.value)} a year before tax (${Math.round(f.share * 100)}% of the wages): ${times(f.ratio)}× ${f.anchor.label} (${usd(f.anchor.value)} a year, before tax).`;
 		case 'spendingVsMinimumWage':
-			return `It takes ${times(f.ratio)} years of ${f.anchor.label} (${usd(f.anchor.value)} a year, after tax) to fund one year of ${who(f.town).the}.`;
+			return `It takes ${times(f.ratio)} years of ${f.anchor.label} (${usd(f.anchor.value)} a year, after tax) to fund one year of ${the(f.town)}.`;
 	}
 }
 

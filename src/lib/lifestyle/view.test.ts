@@ -87,7 +87,7 @@ describe('the card summary', () => {
 		expect(s).toMatchObject({
 			slug: 'larkspur',
 			town: 'Larkspur',
-			name: 'Larkspur strivers',
+			name: 'Margin Calls',
 			complete: true,
 			missing: [],
 			stale: 0

@@ -34,7 +34,7 @@ const single = (wage: number, rest: Partial<TaxCase> = {}): TaxCase => ({
 
 const CASES: [string, TaxCase, Expected][] = [
 	[
-		'A: Larkspur strivers at break-even (itemised both sides, SALT floor, §68, Additional Medicare)',
+		'A: The Margin Calls at break-even (itemised both sides, SALT floor, §68, Additional Medicare)',
 		mfj([767262.7, 135399.3], {
 			deferrals: [24500, 24500],
 			children: 2,
@@ -46,7 +46,7 @@ const CASES: [string, TaxCase, Expected][] = [
 		{ fed: 216126.0, ca: 64079.05, ss: 19833.76, medicare: 18962.56, sdi: 11734.61, net: 522926.04 }
 	],
 	[
-		'B: Mill Valley wellness at break-even (full $40,400 SALT cap, CA credits in full)',
+		'B: The Chronically Well at break-even (full $40,400 SALT cap, CA credits in full)',
 		mfj([463051.1, 81714.9], {
 			deferrals: [24500, 24500],
 			children: 2,
@@ -58,7 +58,7 @@ const CASES: [string, TaxCase, Expected][] = [
 		{ fed: 90838.35, ca: 31928.14, ss: 16505.32, medicare: 10552.0, sdi: 7081.96, net: 338860.23 }
 	],
 	[
-		'C: Ross old money at break-even (CA 1% surcharge, no mortgage)',
+		'C: The Tumbledowns at break-even (CA 1% surcharge, no mortgage)',
 		mfj([976739.4, 418602.6], { children: 2, propertyTax: 42696.64, gifts: 37000 }),
 		{
 			fed: 424432.89,
