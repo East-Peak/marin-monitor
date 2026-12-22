@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { LIFESTYLE_NOW } from '../../playwright.config';
 import { roleFontPx } from '../../src/lib/dashboard/type-roles';
 import type { PricedLine } from '../../src/lib/lifestyle/model';
 import { offerEnded } from '../../src/lib/lifestyle/price';
@@ -25,8 +26,7 @@ const breakEven = (id: string) =>
 	usd(seed.current.budgets.find((b) => b.town === id)!.breakEven!.gross);
 /**
  * Mill Valley's lines the seed left stale, plus those priced from a cited figure whose own end has
- * since passed: the server enforces that against the clock at every read, so the count moves
- * with the date.
+ * passed by the seeded server's date.
  */
 const millValleyStale = () =>
 	seed.current.budgets
@@ -39,7 +39,7 @@ const millValleyStale = () =>
 						i.class === 'cited' &&
 						i.availability === 'ok' &&
 						i.validUntil !== undefined &&
-						offerEnded(i.validUntil, new Date())
+						offerEnded(i.validUntil, new Date(LIFESTYLE_NOW))
 				)
 		).length;
 const FICTION = 'fictional household · modelled spending';

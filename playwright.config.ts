@@ -13,6 +13,8 @@ const SSR_PORT = 4174;
  */
 const LIFESTYLE_SPEC = /lifestyle.*\.spec\.ts/;
 const LIFESTYLE_PORT = 4175;
+/** The date that server believes it is: between the seed's run and the first 2027 change. */
+export const LIFESTYLE_NOW = '2026-12-21T20:00:00.000Z';
 const LIFESTYLE_ENV = {
 	NEWS_SNAPSHOT_FIXTURE: '/dev/null',
 	NWS_ALERTS_FIXTURE: '/dev/null',
@@ -93,7 +95,11 @@ export default defineConfig({
 		{
 			command: `npx vite preview --port ${LIFESTYLE_PORT} --strictPort`,
 			url: `http://localhost:${LIFESTYLE_PORT}`,
-			env: LIFESTYLE_ENV,
+			env: {
+				...LIFESTYLE_ENV,
+				E2E_SERVER_NOW: LIFESTYLE_NOW,
+				NODE_OPTIONS: '--import ./tests/e2e/fixtures/server-clock.mjs'
+			},
 			reuseExistingServer: false
 		},
 		{

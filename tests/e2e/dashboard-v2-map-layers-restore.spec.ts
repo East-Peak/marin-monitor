@@ -120,7 +120,7 @@ test.describe('desktop 1440×900 (MAPX2c)', () => {
 		await expect(layerRow(page, 'fitness').getByRole('checkbox')).toBeChecked();
 		await expect.poll(async () => (await settled(page)).synced?.counts['fitness-studios']).toBe(1);
 		await expect(status(page, 'fitness')).toHaveText(
-			/^Fitness Drop-in Index · as of \d{1,2}:\d{2} [AP]M$/
+			/^Fitness Drop-in Index · as of (?:[A-Z][a-z]{2} \d{1,2}, )?\d{1,2}:\d{2} [AP]M$/
 		);
 		await expect(layerRow(page, 'fitness').locator('[data-layer-count]')).toHaveText('1');
 		await page.getByRole('button', { name: 'Layers' }).click();
@@ -149,7 +149,9 @@ test.describe('desktop 1440×900 (MAPX2c)', () => {
 		await expect.poll(async () => (await probe(page))?.synced?.counts.airports).toBe(2);
 		await page.getByRole('button', { name: 'Layers' }).click();
 		await expect(layerRow(page, 'airport').getByRole('checkbox')).toBeChecked();
-		await expect(status(page, 'airport')).toHaveText(/^FAA · as of \d{1,2}:\d{2} [AP]M$/);
+		await expect(status(page, 'airport')).toHaveText(
+			/^FAA · as of (?:[A-Z][a-z]{2} \d{1,2}, )?\d{1,2}:\d{2} [AP]M$/
+		);
 		await page.getByRole('button', { name: 'Layers' }).click();
 		await page.evaluate(() =>
 			(window as unknown as { __v2ProbeMap: { jumpTo(o: object): void } }).__v2ProbeMap.jumpTo({
@@ -188,7 +190,9 @@ test.describe('desktop 1440×900 (MAPX2c)', () => {
 			await page.getByRole('button', { name: 'Layers' }).click();
 			await expect(layerRow(page, 'roads')).toContainText('Road speeds');
 			await expect(layerRow(page, 'roads').getByRole('checkbox')).toBeChecked();
-			await expect(status(page, 'roads')).toHaveText(/^Mapbox · as of \d{1,2}:\d{2} [AP]M$/);
+			await expect(status(page, 'roads')).toHaveText(
+				/^Mapbox · as of (?:[A-Z][a-z]{2} \d{1,2}, )?\d{1,2}:\d{2} [AP]M$/
+			);
 			await expect(layerRow(page, 'roads').locator('[data-layer-count]')).toHaveCount(0);
 			await expect.poll(() => roadOpacity(page)).toMatchObject({ visibility: 'visible' });
 			expect((await roadOpacity(page))!.opacity).not.toBe(0);
@@ -315,10 +319,15 @@ test.describe('phone 390×844 (MAPX2c)', () => {
 			await expect(layerRow(page, id)).toBeVisible();
 		// Data landing after the tiles must not wipe their evidence (the switch effect's tracking).
 		if (hasMapboxToken)
-			await expect(status(page, 'roads')).toHaveText(/^Mapbox · as of \d{1,2}:\d{2} [AP]M$/, {
-				timeout: 15_000
-			});
-		await expect(status(page, 'airport')).toHaveText(/^FAA · as of \d{1,2}:\d{2} [AP]M$/);
+			await expect(status(page, 'roads')).toHaveText(
+				/^Mapbox · as of (?:[A-Z][a-z]{2} \d{1,2}, )?\d{1,2}:\d{2} [AP]M$/,
+				{
+					timeout: 15_000
+				}
+			);
+		await expect(status(page, 'airport')).toHaveText(
+			/^FAA · as of (?:[A-Z][a-z]{2} \d{1,2}, )?\d{1,2}:\d{2} [AP]M$/
+		);
 		expect(airportReads.length).toBeGreaterThan(0);
 
 		// The stubbed quake read is retried for about 4 s first, most of a poll's own 5 s.

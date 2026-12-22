@@ -170,6 +170,10 @@ test.describe('TV Screen Content', () => {
 
 		await expect(page.locator('text=Wine Index').first()).toBeVisible({ timeout: 10000 });
 		await expect(page.locator('text=Fitness Drop-In').first()).toBeVisible({ timeout: 10000 });
+		// Both headings draw without data too, so read each column's own figure.
+		const screen = page.locator('.tv-screen');
+		await expect(screen.getByText('Napa/Sonoma Cab').first()).toBeVisible();
+		await expect(screen.getByText('Yoga Studio').first()).toBeVisible();
 	});
 
 	test('Structural Marin card shows tuition and housing', async ({ page }) => {
@@ -183,6 +187,7 @@ test.describe('TV Screen Content', () => {
 			timeout: 10000
 		});
 		await expect(page.locator('text=Housing Market').first()).toBeVisible({ timeout: 10000 });
+		await expect(page.locator('.tv-screen').getByText('Marin Academy').first()).toBeVisible();
 
 		// Housing should show real data: median price like $1.36M
 		await expect(page.locator('text=/\\$\\d+\\.\\d+M/').first()).toBeVisible({ timeout: 10000 });
