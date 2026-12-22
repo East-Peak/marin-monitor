@@ -110,7 +110,7 @@
 			<div class="head">
 				<div class="who">
 					<span class="fiction" data-fiction data-text-role="meta">{FICTION_LABEL}</span>
-					<h1 data-text-role="section-title">The {h.name}</h1>
+					<h1 data-text-role="section-title">The {h.name} of {h.town}</h1>
 					<p data-text-role="body">{p.who}. Savings: {p.savingsNote}.</p>
 					<div class="month">
 						<span class="num" data-burn data-text-role="headline"
