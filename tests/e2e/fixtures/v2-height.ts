@@ -157,7 +157,7 @@ export async function phoneHeight(
 	{
 		routes = async () => {},
 		populated = async () => {},
-		documentLimit = 5498
+		documentLimit = 5517
 	}: {
 		routes?: (page: Page) => Promise<void>;
 		populated?: (page: Page) => Promise<void>;
@@ -280,10 +280,11 @@ export async function phoneHeight(
 	expect(strip).toBeLessThanOrEqual(220);
 	expect(bottom - strip).toBeLessThanOrEqual(1266);
 	if (mode === 'every section saved open') {
-		// §13.3: with every disclosure open the whole document is ≤ 5,498 (no strip exemption: Codex r1
+		// §13.3: with every disclosure open the whole document is ≤ 5,517 (no strip exemption: Codex r1
 		// #8). Re-baselined from 5,110 on Stuart's ruling, 2026-10-30 (COST0): the approved receipt, its
-		// total, the highlight and the 44 px way measure exactly 5,498 on this worst-case fixture,
+		// total, the highlight and the 44 px way measured exactly 5,498 on this worst-case fixture,
 		// with the tallest household on the card and the clock and every read pinned (SWEEP1).
+		// 5,517 with Pathogen Watch in Outdoors: Stuart's ruling, 2026-12-22.
 		const ga = page.locator('section#getting-around');
 		await expect(ga.locator('[data-ga="roads"] [data-row]')).toHaveCount(3);
 		await expect(ga.locator('[data-ga="transit"] [data-row]')).toHaveCount(3, {
