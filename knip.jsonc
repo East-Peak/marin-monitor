@@ -14,6 +14,7 @@
 	"entry": [
 		"scripts/sync-*.mjs",
 		"scripts/ensure-playwright-browser.mjs", // run by sync-runner.sh before Playwright syncs
+		"scripts/record-job-run.mjs", // run by sync-runner.sh as each job ends
 		"tests/e2e/fixtures/phone-news.mjs",
 		"tests/e2e/fixtures/server-clock.mjs"
 	],

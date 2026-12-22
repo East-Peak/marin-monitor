@@ -112,6 +112,13 @@ describe('residential syncs on launchd', () => {
 		expect(existsSync(join(ROOT, 'scripts/ensure-playwright-browser.mjs'))).toBe(true);
 	});
 
+	it('reports how a residential job ended, whatever ended it', () => {
+		// Set before the browser repair and the sync, so a failure in either is reported.
+		expect(runner).toMatch(
+			/trap '.*record-job-run\.mjs "\$JOB" "\$status".*' EXIT[\s\S]*ensure-playwright-browser[\s\S]*sync-\$\{JOB\}\.mjs/
+		);
+	});
+
 	it('fails loudly when .env.local has no blob token', () => {
 		expect(runner).toMatch(
 			/\[\[ -n "\$BLOB_READ_WRITE_TOKEN" \]\] \|\| \{ echo .*BLOB_READ_WRITE_TOKEN.*; exit 1; \}/

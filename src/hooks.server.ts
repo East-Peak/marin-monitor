@@ -1,8 +1,10 @@
 import type { Handle } from '@sveltejs/kit';
+import { reportJobRun } from '$lib/server/job-report';
 import { preloadAsset } from '$lib/server/preload';
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const response = await resolve(event, { preload: preloadAsset });
+	await reportJobRun(event.request, response.status);
 	response.headers.set('X-Frame-Options', 'DENY');
 	response.headers.set('X-Content-Type-Options', 'nosniff');
 	response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
