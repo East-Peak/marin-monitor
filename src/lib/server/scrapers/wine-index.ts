@@ -22,6 +22,7 @@ import {
 	WINE_INDEX_COLLECTIONS,
 	WINE_LISTING_COLLECTIONS
 } from '$lib/config/wine';
+import { fetchWithTimeout } from '$lib/server/fetch-utils';
 import { withSuccessfulScrapeMetadata } from '$lib/server/scrape-metadata';
 
 // ---- Exported helpers (tested directly) ----
@@ -135,24 +136,16 @@ export function buildStaffPick(
 // ---- Internal helpers ----
 
 /**
- * Fetch all products from a Shopify collection, handling pagination.
- *
- * Shopify paginates at 250 products per page. This function fetches
- * page=1, page=2, etc. until an empty products array is returned.
+ * Fetch all products from a Shopify collection, page by page. Any failed page throws, so a
+ * partial or blocked scrape never replaces the stored index.
  */
 async function fetchCollectionProducts(collectionHandle: string): Promise<WineProduct[]> {
 	const allProducts: WineProduct[] = [];
-	let page = 1;
 
-	while (true) {
-		const url = `${PLUMPJACK_BASE_URL}/collections/${collectionHandle}/products.json?limit=${SHOPIFY_PAGE_LIMIT}&page=${page}`;
-
-		const controller = new AbortController();
-		const timeoutId = setTimeout(() => controller.abort(), SHOPIFY_FETCH_TIMEOUT);
-
-		try {
-			const response = await fetch(url, {
-				signal: controller.signal,
+	for (let page = 1; ; page++) {
+		const response = await fetchWithTimeout(
+			`${PLUMPJACK_BASE_URL}/collections/${collectionHandle}/products.json?limit=${SHOPIFY_PAGE_LIMIT}&page=${page}`,
+			{
 				headers: {
 					Accept: 'application/json, text/plain, */*',
 					'Accept-Language': 'en-US,en;q=0.9',
@@ -164,54 +157,22 @@ async function fetchCollectionProducts(collectionHandle: string): Promise<WinePr
 					'Sec-Fetch-Mode': 'cors',
 					'Sec-Fetch-Site': 'same-origin'
 				}
-			});
-
-			if (!response.ok) {
-				// Log response body (first 500 chars) for debugging Shopify blocks
-				const bodyPreview = await response.text().catch(() => '(unreadable)');
-				console.error(
-					`[wine-index] Failed to fetch ${collectionHandle} page ${page}: HTTP ${response.status}`,
-					`| Content-Type: ${response.headers.get('content-type')}`,
-					`| Body preview: ${bodyPreview.substring(0, 500)}`
-				);
-				break;
-			}
-
-			const data = await response.json();
-			const products = extractProducts(data);
-
-			if (products.length === 0) {
-				// No more products -- we've reached the last page
-				break;
-			}
-
-			allProducts.push(...products);
-
-			// If we got fewer than the limit, this was the last page
-			if (data.products.length < SHOPIFY_PAGE_LIMIT) {
-				break;
-			}
-
-			page++;
-		} catch (err) {
-			if ((err as Error).name === 'AbortError') {
-				console.error(`[wine-index] Timeout fetching ${collectionHandle} page ${page}`);
-			} else {
-				console.error(
-					`[wine-index] Error fetching ${collectionHandle} page ${page}:`,
-					(err as Error).message
-				);
-			}
-			break;
-		} finally {
-			clearTimeout(timeoutId);
+			},
+			SHOPIFY_FETCH_TIMEOUT
+		);
+		if (!response.ok) {
+			throw new Error(`${collectionHandle} page ${page}: HTTP ${response.status}`);
 		}
+
+		const data = await response.json();
+		allProducts.push(...extractProducts(data));
+
+		// Fewer than the limit: this was the last page
+		if (data.products.length < SHOPIFY_PAGE_LIMIT) return allProducts;
 
 		// Polite delay between pages (500ms)
 		await new Promise((resolve) => setTimeout(resolve, 500));
 	}
-
-	return allProducts;
 }
 
 // ---- Main export ----
@@ -232,6 +193,7 @@ export async function scrapeWineIndex(): Promise<WineSnapshot> {
 		console.log(`[wine-index] Fetching ${collection.handle}...`);
 		const products = await fetchCollectionProducts(collection.handle);
 		console.log(`[wine-index] ${collection.handle}: ${products.length} products`);
+		if (products.length === 0) throw new Error(`${collection.handle}: no priced products`);
 
 		const snapshot = buildCategorySnapshot(collection.category, collection.label, products);
 		categorySnapshots.push(snapshot);

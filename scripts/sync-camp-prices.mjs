@@ -15,10 +15,11 @@
  * fall back to fetching from the live site.
  */
 
-import { put, head } from '@vercel/blob';
+import { put } from '@vercel/blob';
 import { readFile } from 'fs/promises';
 import { join } from 'path';
 import { withSuccessfulScrapeMetadata } from './shared/scrape-metadata.mjs';
+import { readStored } from './shared/stored-json.mjs';
 
 const BLOB_KEY = 'marin-camp-prices.json';
 const MAX_HISTORY = 24; // 2 years at monthly
@@ -176,6 +177,9 @@ async function main() {
 	const start = Date.now();
 	console.log('[sync-camp-prices] Starting...');
 
+	// First, so an unreadable history stops the run before anything else happens.
+	const existing = await readStored(BLOB_KEY, token);
+
 	// Try local files first (Mac mini), fall back to live site
 	let allPrices = [];
 	let source = 'unknown';
@@ -210,8 +214,7 @@ async function main() {
 	}
 
 	if (allPrices.length === 0) {
-		console.error('[sync-camp-prices] No price data found from any source');
-		process.exit(1);
+		throw new Error('No price data found from any source');
 	}
 
 	// Compute statistics
@@ -239,20 +242,6 @@ async function main() {
 		maxWeekly,
 		monthlyAmortized2Kids
 	});
-
-	// Read existing blob for history
-	let existing = { current: null, history: [] };
-	try {
-		const blob = await head(BLOB_KEY, { token });
-		const res = await fetch(blob.downloadUrl, {
-			headers: { Authorization: `Bearer ${token}` }
-		});
-		if (res.ok) {
-			existing = await res.json();
-		}
-	} catch {
-		console.log('[sync-camp-prices] No existing blob, starting fresh');
-	}
 
 	// Append history
 	const history = [snapshot, ...existing.history].slice(0, MAX_HISTORY);

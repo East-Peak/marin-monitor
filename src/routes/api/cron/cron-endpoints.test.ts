@@ -31,7 +31,8 @@ const mockReadSuccessfulScrapeAt = vi.fn();
 const mockWithPreservedSuccessfulScrapeMetadata = vi.fn();
 const mockReadBlobFreshnessTimestamp = vi.fn();
 
-vi.mock('@vercel/blob', () => ({
+vi.mock('@vercel/blob', async (original) => ({
+	...(await original<typeof import('@vercel/blob')>()),
 	put: mockPut,
 	head: mockHead
 }));
@@ -114,6 +115,7 @@ vi.mock('$lib/config/schools', () => ({
 // Dynamic imports (resolved after mocks are wired)
 // ──────────────────────────────────────────────────────────
 
+const { BlobNotFoundError } = await import('@vercel/blob');
 const { GET: get311 } = await import('./sync-311/+server');
 const { GET: getStravaLeaderboards } = await import('./sync-strava-leaderboards/+server');
 const { GET: getComposite } = await import('./sync-composite/+server');
@@ -274,7 +276,7 @@ describe('/api/cron/sync-strava-leaderboards', () => {
 		mockMergeCatalogWithFallback.mockReturnValue(testCatalog);
 		mockCatalogHasAllSeedSegments.mockReturnValue(true);
 		// head() for reading existing blobs — return null (no existing data)
-		mockHead.mockRejectedValue(new Error('not found'));
+		mockHead.mockRejectedValue(new BlobNotFoundError());
 		// Each segment scrape returns a leaderboard
 		mockScrapeSegmentLeaderboardResult.mockResolvedValue({
 			kind: 'ok',
@@ -363,7 +365,7 @@ describe('/api/cron/sync-composite', () => {
 
 	function mockCompositeSuccess() {
 		// head() for reading individual index blobs — all "not found" is fine
-		mockHead.mockRejectedValue(new Error('not found'));
+		mockHead.mockRejectedValue(new BlobNotFoundError());
 		mockBuildCompositeSnapshot.mockReturnValue(mockSnapshot);
 	}
 
@@ -406,7 +408,7 @@ describe('/api/cron/sync-composite', () => {
 	});
 
 	it('handles builder failure gracefully (returns 500, does not crash)', async () => {
-		mockHead.mockRejectedValue(new Error('not found'));
+		mockHead.mockRejectedValue(new BlobNotFoundError());
 		mockBuildCompositeSnapshot.mockImplementation(() => {
 			throw new Error('Missing required inputs');
 		});
@@ -456,7 +458,7 @@ describe('/api/cron/sync-wine-index', () => {
 	function mockWineSuccess() {
 		mockScrapeWineIndex.mockResolvedValue(mockSnapshot);
 		// head() for reading existing blob — not found (first sync)
-		mockHead.mockRejectedValue(new Error('not found'));
+		mockHead.mockRejectedValue(new BlobNotFoundError());
 	}
 
 	it('returns 401 when Authorization header is missing', async () => {

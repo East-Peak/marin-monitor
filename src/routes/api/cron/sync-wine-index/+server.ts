@@ -1,8 +1,9 @@
-import { put, head } from '@vercel/blob';
+import { put } from '@vercel/blob';
 import { env } from '$env/dynamic/private';
 import { scrapeWineIndex } from '$lib/server/scrapers/wine-index';
 import { verifyCronAuth } from '$lib/server/cron-auth';
 import { cronErrorResponse } from '$lib/server/cron-response';
+import { readHistory } from '$lib/server/stored-json';
 import { WINE_INDEX_BLOB_KEY, MAX_WINE_HISTORY } from '$lib/config/wine';
 import type { RequestHandler } from './$types';
 import type { WineIndexData, WineSnapshot } from '$lib/types/wine';
@@ -28,22 +29,10 @@ export const GET: RequestHandler = async ({ request }) => {
 	try {
 		const snapshot = await scrapeWineIndex();
 
-		// Read existing blob to append history
-		let existing: WineIndexData = { current: null, history: [] };
-		try {
-			const blob = await head(WINE_INDEX_BLOB_KEY, { token: env.BLOB_READ_WRITE_TOKEN });
-			const res = await fetch(blob.downloadUrl, {
-				headers: { Authorization: `Bearer ${env.BLOB_READ_WRITE_TOKEN}` }
-			});
-			if (res.ok) {
-				existing = (await res.json()) as WineIndexData;
-			}
-		} catch {
-			// No existing blob -- start fresh
-		}
+		const stored = await readHistory<WineIndexData['history'][number]>(WINE_INDEX_BLOB_KEY);
 
 		// Append to history (capped), omitting bottle listings from history entries
-		const history = [toHistoryEntry(snapshot), ...existing.history].slice(0, MAX_WINE_HISTORY);
+		const history = [toHistoryEntry(snapshot), ...stored].slice(0, MAX_WINE_HISTORY);
 
 		const data: WineIndexData = {
 			current: snapshot,

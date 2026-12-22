@@ -1,8 +1,9 @@
-import { put, head } from '@vercel/blob';
+import { put } from '@vercel/blob';
 import { env } from '$env/dynamic/private';
 import { computeDrivewaySnapshot } from '$lib/server/scrapers/driveway';
 import { verifyCronAuth } from '$lib/server/cron-auth';
 import { cronErrorResponse } from '$lib/server/cron-response';
+import { readHistory } from '$lib/server/stored-json';
 import { DRIVEWAY_BLOB_KEY, MAX_DRIVEWAY_HISTORY } from '$lib/config/driveway';
 import type { RequestHandler } from './$types';
 import type { DrivewayData, DrivewaySnapshot } from '$lib/types/driveway';
@@ -27,24 +28,13 @@ export const GET: RequestHandler = async ({ request }) => {
 
 	const start = Date.now();
 	try {
-		let existing: DrivewayData = { current: null, history: [] };
-		try {
-			const blob = await head(DRIVEWAY_BLOB_KEY, { token: env.BLOB_READ_WRITE_TOKEN });
-			const res = await fetch(blob.downloadUrl, {
-				headers: { Authorization: `Bearer ${env.BLOB_READ_WRITE_TOKEN}` }
-			});
-			if (res.ok) {
-				existing = (await res.json()) as DrivewayData;
-			}
-		} catch {
-			// No existing blob -- start fresh
-		}
+		const stored = await readHistory<DrivewayData['history'][number]>(DRIVEWAY_BLOB_KEY);
 
 		const snapshot = await computeDrivewaySnapshot();
 
 		// Deduplicate by dataYear -- only keep the latest snapshot for each year
 		const historyMap = new Map<number, DrivewayData['history'][number]>();
-		for (const entry of existing.history) {
+		for (const entry of stored) {
 			historyMap.set(entry.dataYear, entry);
 		}
 		historyMap.set(snapshot.dataYear, toHistoryEntry(snapshot));

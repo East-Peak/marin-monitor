@@ -8,9 +8,10 @@
  * and the blob persistence from src/routes/api/cron/sync-wine-index/+server.ts.
  */
 
-import { put, head } from '@vercel/blob';
+import { put } from '@vercel/blob';
 import { fetchShopifyCollection, requireNonEmpty } from './shared/shopify-collection.mjs';
 import { withSuccessfulScrapeMetadata } from './shared/scrape-metadata.mjs';
+import { readStored } from './shared/stored-json.mjs';
 import { IDENTIFYING_USER_AGENT, silverOakEvidence } from './shared/wine-exact.mjs';
 
 // ---- Config (from src/lib/config/wine.ts) ----
@@ -147,6 +148,9 @@ async function main() {
 	const start = Date.now();
 	console.log('[sync-wine-index] Starting...');
 
+	// First, so an unreadable history stops the run before anything else happens.
+	const existing = await readStored(BLOB_KEY, token);
+
 	// 1. Scrape all collections
 	const categorySnapshots = [];
 
@@ -201,21 +205,7 @@ async function main() {
 		silverOak
 	});
 
-	// 4. Read existing blob
-	let existing = { current: null, history: [] };
-	try {
-		const blob = await head(BLOB_KEY, { token });
-		const res = await fetch(blob.downloadUrl, {
-			headers: { Authorization: `Bearer ${token}` }
-		});
-		if (res.ok) {
-			existing = await res.json();
-		}
-	} catch {
-		console.log('[sync-wine-index] No existing blob, starting fresh');
-	}
-
-	// 5. Write updated blob
+	// 4. Write updated blob
 	const history = [toHistoryEntry(snapshot), ...existing.history].slice(0, MAX_HISTORY);
 
 	const data = { current: snapshot, history };

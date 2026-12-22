@@ -4,7 +4,7 @@
  */
 import type { NewsItem } from '$lib/types';
 import { stripHtml, safeFetch, fetchLastModified, parseXml } from '../shared';
-import type { EventPageConfig } from './types';
+import type { EventPageConfig, LiveScrape } from './types';
 import { buildItem, getTagText, flattenJsonLdEvents, buildEventTitle } from './helpers';
 import { pacificDate, parsePacificWallTime } from '$lib/dashboard/pacific-time';
 
@@ -279,7 +279,7 @@ export async function parseSinglePageItem(
 	return item ? [item] : [];
 }
 
-export async function parseEventPage(config: EventPageConfig, now: number): Promise<NewsItem[]> {
+export async function parseEventPage(config: EventPageConfig, now: number): Promise<LiveScrape> {
 	const {
 		source,
 		eventName,
@@ -320,9 +320,9 @@ export async function parseEventPage(config: EventPageConfig, now: number): Prom
 				},
 				now
 			);
-			return item ? [item] : [];
+			return { items: item ? [item] : [], answered: false };
 		}
-		return [];
+		return { items: [], answered: false };
 	}
 
 	// Try JSON-LD first
@@ -353,7 +353,7 @@ export async function parseEventPage(config: EventPageConfig, now: number): Prom
 					},
 					now
 				);
-				return item ? [item] : [];
+				return { items: item ? [item] : [], answered: true };
 			}
 		} catch {
 			// malformed JSON-LD
@@ -398,7 +398,7 @@ export async function parseEventPage(config: EventPageConfig, now: number): Prom
 		},
 		now
 	);
-	return item ? [item] : [];
+	return { items: item ? [item] : [], answered: true };
 }
 
 export async function parseFilteredFeedCategory(

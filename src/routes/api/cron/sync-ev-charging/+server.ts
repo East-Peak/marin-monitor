@@ -1,8 +1,9 @@
-import { put, head } from '@vercel/blob';
+import { put } from '@vercel/blob';
 import { env } from '$env/dynamic/private';
 import { scrapeEvCharging } from '$lib/server/scrapers/ev-charging';
 import { verifyCronAuth } from '$lib/server/cron-auth';
 import { cronErrorResponse } from '$lib/server/cron-response';
+import { readHistory } from '$lib/server/stored-json';
 import type { RequestHandler } from './$types';
 import type { EvChargingData, EvChargingSnapshot } from '$lib/types/ev-charging';
 
@@ -35,22 +36,10 @@ export const GET: RequestHandler = async ({ request }) => {
 	try {
 		const snapshot = await scrapeEvCharging();
 
-		// Read existing blob to append history
-		let existing: EvChargingData = { current: null, history: [] };
-		try {
-			const blob = await head(BLOB_KEY, { token: env.BLOB_READ_WRITE_TOKEN });
-			const res = await fetch(blob.downloadUrl, {
-				headers: { Authorization: `Bearer ${env.BLOB_READ_WRITE_TOKEN}` }
-			});
-			if (res.ok) {
-				existing = (await res.json()) as EvChargingData;
-			}
-		} catch {
-			// No existing blob — start fresh
-		}
+		const stored = await readHistory<EvChargingData['history'][number]>(BLOB_KEY);
 
 		// Append to history (capped), omitting stations[] from history entries
-		const history = [toHistoryEntry(snapshot), ...existing.history].slice(0, MAX_HISTORY_ENTRIES);
+		const history = [toHistoryEntry(snapshot), ...stored].slice(0, MAX_HISTORY_ENTRIES);
 
 		const data: EvChargingData = {
 			current: snapshot,
