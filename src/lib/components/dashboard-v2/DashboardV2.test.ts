@@ -418,6 +418,49 @@ describe('DashboardV2 preview shell', () => {
 	});
 });
 
+describe('server-rendered first paint (DASH-FLIP1)', () => {
+	const R = Date.parse('2026-10-17T18:00:00Z');
+	const DAY = 86_400_000;
+	afterEach(() => vi.useRealTimers());
+
+	it('Latest reporting renders from the server snapshot, county-wide', async () => {
+		const view = snapshotView(
+			R,
+			[1, 2, 3].map((h) => story(R, { hoursAgo: h }))
+		);
+		const { container } = render(DashboardV2, { props: { snapshot: view, renderedAt: R } });
+		await tick();
+		expect(container.querySelectorAll('[data-reporting-row]')).toHaveLength(3);
+	});
+
+	it('one clock: Lately 30 days minus 1 minute old at renderedAt is shown though the browser is 3 min later; the first tick moves to real time', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		vi.setSystemTime(R + 3 * 60_000);
+		const lately = story(R, {
+			sourceId: 'marin-lately',
+			source: 'Marin Lately',
+			category: 'satire',
+			categories: ['satire'],
+			verification: 'satire',
+			title: 'Edge Satire',
+			hoursAgo: (30 * DAY - 60_000) / 3_600_000
+		});
+		const view = snapshotView(
+			R,
+			[story(R), lately],
+			[{}, { id: 'marin-lately', name: 'Marin Lately', category: 'satire', verification: 'satire' }]
+		);
+		const { container } = render(DashboardV2, { props: { snapshot: view, renderedAt: R } });
+		await tick();
+		expect(container.querySelector('[data-slot="lately"]')?.textContent).toContain('Edge Satire');
+		vi.advanceTimersByTime(30_000);
+		await tick();
+		expect(container.querySelector('[data-slot="lately"]')).toBeNull();
+	});
+});
+
+// Last in the file: it resets the module registry, and a later test's lazily loaded chunk would
+// then bring a second copy of Svelte.
 describe('DashboardV2 town display across hydration', () => {
 	/** The markup of the first client render, before any effect (onMount) runs — what hydration adopts. */
 	async function firstRenderHtml(storedTown: string | null): Promise<string> {
@@ -457,46 +500,5 @@ describe('DashboardV2 town display across hydration', () => {
 		flushSync();
 		expect(container.querySelector('.picker-label')?.textContent).toBe('Mill Valley');
 		localStorage.clear();
-	});
-});
-
-describe('server-rendered first paint (DASH-FLIP1)', () => {
-	const R = Date.parse('2026-10-17T18:00:00Z');
-	const DAY = 86_400_000;
-	afterEach(() => vi.useRealTimers());
-
-	it('Latest reporting renders from the server snapshot, county-wide', async () => {
-		const view = snapshotView(
-			R,
-			[1, 2, 3].map((h) => story(R, { hoursAgo: h }))
-		);
-		const { container } = render(DashboardV2, { props: { snapshot: view, renderedAt: R } });
-		await tick();
-		expect(container.querySelectorAll('[data-reporting-row]')).toHaveLength(3);
-	});
-
-	it('one clock: Lately 30 days minus 1 minute old at renderedAt is shown though the browser is 3 min later; the first tick moves to real time', async () => {
-		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-		vi.setSystemTime(R + 3 * 60_000);
-		const lately = story(R, {
-			sourceId: 'marin-lately',
-			source: 'Marin Lately',
-			category: 'satire',
-			categories: ['satire'],
-			verification: 'satire',
-			title: 'Edge Satire',
-			hoursAgo: (30 * DAY - 60_000) / 3_600_000
-		});
-		const view = snapshotView(
-			R,
-			[story(R), lately],
-			[{}, { id: 'marin-lately', name: 'Marin Lately', category: 'satire', verification: 'satire' }]
-		);
-		const { container } = render(DashboardV2, { props: { snapshot: view, renderedAt: R } });
-		await tick();
-		expect(container.querySelector('[data-slot="lately"]')?.textContent).toContain('Edge Satire');
-		vi.advanceTimersByTime(30_000);
-		await tick();
-		expect(container.querySelector('[data-slot="lately"]')).toBeNull();
 	});
 });

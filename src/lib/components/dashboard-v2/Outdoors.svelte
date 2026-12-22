@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, type Component } from 'svelte';
 	import { barGeometry, buildChart } from '$lib/utils/chart';
 	import type { OutdoorsView } from '$lib/dashboard/outdoors';
 	import { formatAsOf } from '$lib/dashboard/pacific-time';
@@ -22,7 +22,19 @@
 	let { view, now, onopen }: { view: OutdoorsView; now: number; onopen: () => void } = $props();
 
 	// Its own chunk: the home page's first JS stays inside its budget (phone-js-budget).
-	const pathogenWatch = import('./PathogenWatch.svelte');
+	let PathogenWatch = $state.raw<Component<{
+		measured: OutdoorsView['wastewater'];
+		now: number;
+	}> | null>(null);
+	let pathogenFailed = $state(false);
+	onMount(() => {
+		let alive = true;
+		void import('./PathogenWatch.svelte').then(
+			(m) => alive && (PathogenWatch = m.default),
+			() => alive && (pathogenFailed = true)
+		);
+		return () => (alive = false);
+	});
 
 	// Section.svelte mounts this body only while the section is open: mounting is opening (§7).
 	onMount(() => onopen());
@@ -443,17 +455,15 @@
 		</article>
 	</div>
 
-	{#await pathogenWatch}
-		<article class="card" data-card="pathogens">
-			<p class="muted" data-text-role="body">Loading wastewater levels…</p>
-		</article>
-	{:then { default: PathogenWatch }}
+	{#if PathogenWatch}
 		<PathogenWatch measured={view.wastewater} {now} />
-	{:catch}
+	{:else}
 		<article class="card" data-card="pathogens">
-			<p class="muted" data-text-role="body">Wastewater levels unavailable</p>
+			<p class="muted" data-text-role="body">
+				{pathogenFailed ? 'Wastewater levels unavailable' : 'Loading wastewater levels…'}
+			</p>
 		</article>
-	{/await}
+	{/if}
 </div>
 
 <style>
