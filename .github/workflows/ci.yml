@@ -60,6 +60,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Fails in about a minute when a map is blank, before the ten-minute phone specs start.
+      - name: Maps draw
+        run: npx playwright test --project=map-draws --retries=1
+
       # The @phone specs on both phone projects, the JS budget among them. No timings are
       # asserted here (phone-speed is measurement-only and skips without PHONE_PERF).
       - name: Phone specs
