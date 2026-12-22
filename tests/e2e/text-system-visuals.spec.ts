@@ -31,7 +31,9 @@ const ADDITIONS = [
 	GRID,
 	/\| svg \| v#section#chevron \|/,
 	/\| svg \| sr#end \|/,
-	/^cams \| cams \| img \| Mt# Tam East \| \/api\/cams\/frame\/alert-tam-east$/
+	/^cams \| cams \| img \| Mt# Tam East \| \/api\/cams\/frame\/alert-tam-east$/,
+	// Trail Dirt's burn-down: three bands, quick (amber) and slow (violet), and now.
+	/^outdoors \| trails \| svg \| Trail dirt# six days back and six ahead \| line:\S+ .*path:rgb\(196, 181, 253\)\/none path:rgb\(251, 191, 36\)\/none( rect:none\/rgb\([\d, ]+\)){3}$/
 ];
 const capture = process.env.CAPTURE_VISUALS;
 
