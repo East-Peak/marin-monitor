@@ -1,8 +1,9 @@
-import { put, head } from '@vercel/blob';
+import { put } from '@vercel/blob';
 import { env } from '$env/dynamic/private';
 import { computeFitnessSnapshot } from '$lib/server/scrapers/fitness';
 import { verifyCronAuth } from '$lib/server/cron-auth';
 import { cronErrorResponse } from '$lib/server/cron-response';
+import { readHistory } from '$lib/server/stored-json';
 import { FITNESS_BLOB_KEY, MAX_FITNESS_HISTORY } from '$lib/config/fitness';
 import type { RequestHandler } from './$types';
 import type { FitnessData, FitnessSnapshot } from '$lib/types/fitness';
@@ -32,22 +33,10 @@ export const GET: RequestHandler = async ({ request }) => {
 	try {
 		const snapshot = computeFitnessSnapshot();
 
-		// Read existing blob to append history
-		let existing: FitnessData = { current: null, history: [] };
-		try {
-			const blob = await head(FITNESS_BLOB_KEY, { token: env.BLOB_READ_WRITE_TOKEN });
-			const res = await fetch(blob.downloadUrl, {
-				headers: { Authorization: `Bearer ${env.BLOB_READ_WRITE_TOKEN}` }
-			});
-			if (res.ok) {
-				existing = (await res.json()) as FitnessData;
-			}
-		} catch {
-			// No existing blob -- start fresh
-		}
+		const stored = await readHistory<FitnessData['history'][number]>(FITNESS_BLOB_KEY);
 
 		// Append to history (capped), omitting studios[] from history entries
-		const history = [toHistoryEntry(snapshot), ...existing.history].slice(0, MAX_FITNESS_HISTORY);
+		const history = [toHistoryEntry(snapshot), ...stored].slice(0, MAX_FITNESS_HISTORY);
 
 		const data: FitnessData = {
 			current: snapshot,

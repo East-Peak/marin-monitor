@@ -10,7 +10,7 @@
  * and the blob persistence from src/routes/api/cron/sync-cappuccino/+server.ts.
  */
 
-import { put, head } from '@vercel/blob';
+import { put } from '@vercel/blob';
 import { chromium } from '@playwright/test';
 import {
 	COFFEE_SHOPS_DATA as COFFEE_SHOPS,
@@ -28,6 +28,7 @@ import {
 	toCoffeeHistoryEntry
 } from '../src/lib/server/scrapers/cappuccino.shared.js';
 import { readSuccessfulScrapeAt } from './shared/scrape-metadata.mjs';
+import { readStored } from './shared/stored-json.mjs';
 
 // ---- Config (shared with src/lib/config/coffee.ts) ----
 
@@ -178,20 +179,8 @@ async function main() {
 	const start = Date.now();
 	console.log('[sync-cappuccino] Starting...');
 
-	// 1. Read existing blob first so transient scrape failures can fall back to
-	// the previous known shop price instead of blanking the index.
-	let existing = { current: null, history: [] };
-	try {
-		const blob = await head(BLOB_KEY, { token });
-		const res = await fetch(blob.downloadUrl, {
-			headers: { Authorization: `Bearer ${token}` }
-		});
-		if (res.ok) {
-			existing = await res.json();
-		}
-	} catch {
-		console.log('[sync-cappuccino] No existing blob, starting fresh');
-	}
+	// 1. The stored index: what a failed shop falls back to, and the history. Unreadable stops the run.
+	const existing = await readStored(BLOB_KEY, token);
 
 	const previousShopsById = new Map((existing.current?.shops ?? []).map((shop) => [shop.id, shop]));
 	const results = [];
@@ -235,6 +224,9 @@ async function main() {
 	results.sort((a, b) => (SHOP_ORDER.get(a.id) ?? 0) - (SHOP_ORDER.get(b.id) ?? 0));
 
 	const metrics = summarizeCoffeeShops(results);
+	if (TOAST_SHOPS.length > 0 && metrics.liveShopCount === 0) {
+		throw new Error('No Toast shop gave a live price');
+	}
 	const freshCoverage = hasFreshCoffeeCoverage(
 		metrics.liveShopCount,
 		TOAST_SHOPS.length,

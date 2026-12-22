@@ -3,6 +3,12 @@
  */
 import type { NewsItem } from '$lib/types';
 
+/** A live source with fixed items to fall back on: whether the source itself answered. */
+export interface LiveScrape {
+	items: NewsItem[];
+	answered: boolean;
+}
+
 export interface SourceConfig {
 	source: string;
 	url: string;

@@ -3,17 +3,15 @@
 /**
  * Standalone scraper for PlumpJack Wine Index data.
  * Runs on the Mac mini via launchd (residential IP; see scripts/sync-runner.sh) — no SvelteKit dependencies.
- *
- * Replicates the logic from src/lib/server/scrapers/wine-index.ts
- * and the blob persistence from src/routes/api/cron/sync-wine-index/+server.ts.
  */
 
-import { put, head } from '@vercel/blob';
+import { put } from '@vercel/blob';
 import { fetchShopifyCollection, requireNonEmpty } from './shared/shopify-collection.mjs';
 import { withSuccessfulScrapeMetadata } from './shared/scrape-metadata.mjs';
+import { readStored } from './shared/stored-json.mjs';
 import { IDENTIFYING_USER_AGENT, silverOakEvidence } from './shared/wine-exact.mjs';
 
-// ---- Config (from src/lib/config/wine.ts) ----
+// ---- Config ----
 
 const BLOB_KEY = 'marin-wine-index.json';
 const MAX_HISTORY = 52;
@@ -38,7 +36,7 @@ if (!token) {
 	process.exit(1);
 }
 
-// ---- Helpers (from src/lib/server/scrapers/wine-index.ts) ----
+// ---- Helpers ----
 
 function parseShopifyPrice(priceStr) {
 	if (!priceStr || priceStr.trim() === '') return null;
@@ -201,21 +199,8 @@ async function main() {
 		silverOak
 	});
 
-	// 4. Read existing blob
-	let existing = { current: null, history: [] };
-	try {
-		const blob = await head(BLOB_KEY, { token });
-		const res = await fetch(blob.downloadUrl, {
-			headers: { Authorization: `Bearer ${token}` }
-		});
-		if (res.ok) {
-			existing = await res.json();
-		}
-	} catch {
-		console.log('[sync-wine-index] No existing blob, starting fresh');
-	}
-
-	// 5. Write updated blob
+	// 4. Write updated blob, onto the history as it is now: another run may have finished meanwhile
+	const existing = await readStored(BLOB_KEY, token);
 	const history = [toHistoryEntry(snapshot), ...existing.history].slice(0, MAX_HISTORY);
 
 	const data = { current: snapshot, history };

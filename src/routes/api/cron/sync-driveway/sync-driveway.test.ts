@@ -1,3 +1,4 @@
+import { BlobNotFoundError } from '@vercel/blob';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { put, head, computeDrivewaySnapshot } = vi.hoisted(() => ({
@@ -5,7 +6,11 @@ const { put, head, computeDrivewaySnapshot } = vi.hoisted(() => ({
 	head: vi.fn(),
 	computeDrivewaySnapshot: vi.fn()
 }));
-vi.mock('@vercel/blob', () => ({ put, head }));
+vi.mock('@vercel/blob', async (original) => ({
+	...(await original<typeof import('@vercel/blob')>()),
+	put,
+	head
+}));
 vi.mock('$env/dynamic/private', () => ({ env: { BLOB_READ_WRITE_TOKEN: 'test-token' } }));
 vi.mock('$lib/server/cron-auth', () => ({ verifyCronAuth: () => null }));
 vi.mock('$lib/server/scrapers/driveway', () => ({ computeDrivewaySnapshot }));
@@ -17,7 +22,7 @@ const call = () =>
 describe('GET /api/cron/sync-driveway', () => {
 	beforeEach(() => {
 		put.mockReset();
-		head.mockReset().mockRejectedValue(new Error('not found'));
+		head.mockReset().mockRejectedValue(new BlobNotFoundError());
 		computeDrivewaySnapshot.mockReset();
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 	});

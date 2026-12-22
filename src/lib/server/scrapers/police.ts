@@ -272,8 +272,9 @@ async function fetchMillValleyLogs(): Promise<NewsItem[]> {
 		}>;
 	};
 
-	return (docs.Documents || [])
-		.filter((doc) => /calls for service/i.test(doc.DisplayName || ''))
+	if (!Array.isArray(docs.Documents)) throw new Error('Mill Valley answered without documents');
+
+	return docs.Documents.filter((doc) => /calls for service/i.test(doc.DisplayName || ''))
 		.map((doc) => {
 			const pubDate = printedInstant(doc.LastModifiedDateString ?? '')?.toISOString();
 			if (!pubDate) return undated(`Mill Valley document ${doc.ID}`);
@@ -358,6 +359,7 @@ async function fetchTiburonPoliceNews(): Promise<NewsItem[]> {
 		.filter((item, index, list) => list.findIndex((c) => c.href === item.href) === index)
 		.filter((item) => TIBURON_TITLE_HINTS.test(item.title));
 
+	let unread = 0;
 	const items = await Promise.all(
 		candidates.map(async ({ href, title }) => {
 			const articleId = href.match(/(\d+)(?!.*\d)/)?.[1];
@@ -370,7 +372,10 @@ async function fetchTiburonPoliceNews(): Promise<NewsItem[]> {
 				},
 				8000
 			);
-			if (!detailResponse.ok) return null;
+			if (!detailResponse.ok) {
+				unread += 1;
+				return null;
+			}
 
 			const detailHtml = await detailResponse.text();
 			const dateMatch = detailHtml.match(/Posted on ([A-Za-z]+ \d{1,2}, \d{4})/i);
@@ -401,6 +406,9 @@ async function fetchTiburonPoliceNews(): Promise<NewsItem[]> {
 			});
 		})
 	);
+	if (unread > 0 && unread === candidates.length) {
+		throw new Error(`Tiburon: none of ${unread} articles could be read`);
+	}
 
 	return items.filter((item): item is NewsItem => item !== null);
 }
@@ -482,6 +490,7 @@ async function fetchNixleAgencyAlerts(agency: {
 		const cards = [...doc.querySelectorAll('li[id^="pub_"]')];
 		if (cards.length === 0) break;
 
+		let unread = 0;
 		const pageItems = await Promise.all(
 			cards.map(async (card) => {
 				const detailHref = card.querySelector('a[href*="nixle.us/"]')?.getAttribute('href');
@@ -493,6 +502,7 @@ async function fetchNixleAgencyAlerts(agency: {
 				);
 				const priorityTopic = priority.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 				const detail = await fetchNixleDetail(detailLink);
+				if (!detail) unread += 1;
 				if (!detail?.pubDate || !detail.title) return null;
 
 				const townMatch =
@@ -514,6 +524,10 @@ async function fetchNixleAgencyAlerts(agency: {
 				});
 			})
 		);
+
+		if (results.length === 0 && unread === cards.length) {
+			throw new Error(`${agency.source}: none of ${unread} alerts could be read`);
+		}
 
 		const recentItems = pageItems.filter((item): item is NewsItem => item !== null);
 		results.push(...recentItems);
@@ -542,6 +556,10 @@ export async function scrapePolice(): Promise<NewsItem[]> {
 		if (result.status === 'rejected') {
 			console.warn(`[police-logs] ${(result.reason as Error)?.message || result.reason}`);
 		}
+	}
+	// Judged by failures, not by an empty list: a quiet week is real.
+	if (sources.every((result) => result.status === 'rejected')) {
+		throw new Error(`All ${sources.length} police sources failed`);
 	}
 
 	return items;

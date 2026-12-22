@@ -16,7 +16,7 @@ const {
 	scrapeEventPages,
 	scrapeWebscorer
 } = await import('./activity/endurance');
-const { scrapeMarinRowingCalendar, scrapeSportsHubs } = await import('./activity/sports');
+const { scrapeMarinRowingCalendar, scrapePacificsSchedule } = await import('./activity/sports');
 const { parseJsonLdEventPage, parseSinglePageItem } = await import('./activity/parsers');
 const { scrapePolice } = await import('./police');
 const { fetchLastModified, toIsoDate } = await import('./shared');
@@ -93,7 +93,9 @@ describe('Pacific wall times, summer and winter', () => {
 	])('a Pacifics game at %s', async (when, now, iso, shown) => {
 		pages['pacificsbaseball.com/pacifics.asp'] =
 			`<table><tr><td bgcolor="#acd8ef"><small>${when.replace(' ', '&nbsp;')}</small></td></tr></table>`;
-		const game = (await scrapeSportsHubs(now)).find((i) => i.title.startsWith('Pacifics Home'))!;
+		const game = (await scrapePacificsSchedule(now)).items.find((i) =>
+			i.title.startsWith('Pacifics Home')
+		)!;
 		expect(game.pubDate).toBe(iso);
 		expect(game.title).toBe(`Pacifics Home Game · ${shown}`);
 	});
@@ -131,7 +133,7 @@ describe('Pacific wall times, summer and winter', () => {
 			'<script type="application/ld+json">{"@type":"Event","startDate":"2027-3-13"}</script>';
 		pages['miwok100k.com'] =
 			'<script type="application/ld+json">{"@type":"Event","startDate":"2027-05-01T05:00:00"}</script>';
-		const items = await scrapeEventPages(JAN_2);
+		const { items } = await scrapeEventPages(JAN_2);
 		expect(items.map((i) => [i.title.split(' — ').slice(0, 2).join(' — '), i.pubDate])).toEqual([
 			['Marinduro — May 8, 2027', '2027-05-08T19:00:00.000Z'],
 			['Marin Ultra Challenge — Mar 13, 2027', '2027-03-13T20:00:00.000Z'],
@@ -140,7 +142,9 @@ describe('Pacific wall times, summer and winter', () => {
 	});
 
 	it('the Marin Ultra date is worked out at the run, not when the server started', async () => {
-		const [item] = await scrapeEventPages(at('2028-01-10T20:00:00Z'));
+		const {
+			items: [item]
+		} = await scrapeEventPages(at('2028-01-10T20:00:00Z'));
 		expect(item).toMatchObject({ pubDate: '2028-03-14T15:00:00.000Z' });
 	});
 

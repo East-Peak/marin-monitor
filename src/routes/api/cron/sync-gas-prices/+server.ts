@@ -1,8 +1,9 @@
-import { put, head } from '@vercel/blob';
+import { put } from '@vercel/blob';
 import { env } from '$env/dynamic/private';
 import { scrapeGasPrices } from '$lib/server/scrapers/gas-prices';
 import { verifyCronAuth } from '$lib/server/cron-auth';
 import { cronErrorResponse } from '$lib/server/cron-response';
+import { readHistory } from '$lib/server/stored-json';
 import type { RequestHandler } from './$types';
 import type { GasPriceData, GasPriceSnapshot } from '$lib/types/gas';
 
@@ -36,22 +37,10 @@ export const GET: RequestHandler = async ({ request }) => {
 	try {
 		const snapshot = await scrapeGasPrices();
 
-		// Read existing blob to append history
-		let existing: GasPriceData = { current: null, history: [] };
-		try {
-			const blob = await head(BLOB_KEY, { token: env.BLOB_READ_WRITE_TOKEN });
-			const res = await fetch(blob.downloadUrl, {
-				headers: { Authorization: `Bearer ${env.BLOB_READ_WRITE_TOKEN}` }
-			});
-			if (res.ok) {
-				existing = (await res.json()) as GasPriceData;
-			}
-		} catch {
-			// No existing blob — start fresh
-		}
+		const stored = await readHistory<GasPriceData['history'][number]>(BLOB_KEY);
 
 		// Append to history (capped), omitting stations[] from history entries
-		const history = [toHistoryEntry(snapshot), ...existing.history].slice(0, MAX_HISTORY_ENTRIES);
+		const history = [toHistoryEntry(snapshot), ...stored].slice(0, MAX_HISTORY_ENTRIES);
 
 		const data: GasPriceData = {
 			current: snapshot,

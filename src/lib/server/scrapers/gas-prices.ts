@@ -152,29 +152,29 @@ export async function scrapeGasPrices(): Promise<GasPriceSnapshot> {
 		throw new Error('GOOGLE_PLACES_API_KEY not configured');
 	}
 
-	// Fetch all tiles in parallel
-	const tileResults = await Promise.allSettled(
-		TILE_CENTERS.map((center) => fetchTile(apiKey, center))
+	// The tiles overlap to cover the county, so a missing one makes a partial average: any failed
+	// tile fails the scrape and the last good prices stand.
+	const tiles = await Promise.all(
+		TILE_CENTERS.map((center) =>
+			fetchTile(apiKey, center).catch((err) => {
+				throw new Error(`${center.label} tile failed`, { cause: err });
+			})
+		)
 	);
 
 	// Flatten and dedup by Place ID
 	const seenIds = new Set<string>();
 	const stations: GasStation[] = [];
 
-	for (const result of tileResults) {
-		if (result.status !== 'fulfilled') {
-			console.warn('[gas-prices] Tile fetch failed:', result.reason);
-			continue;
-		}
-		for (const place of result.value) {
-			const station = toGasStation(place);
-			if (!station || seenIds.has(station.placeId)) continue;
-			seenIds.add(station.placeId);
-			stations.push(station);
-		}
+	for (const place of tiles.flat()) {
+		const station = toGasStation(place);
+		if (!station || seenIds.has(station.placeId)) continue;
+		seenIds.add(station.placeId);
+		stations.push(station);
 	}
 
 	const regularPrices = pricesForType(stations, 'REGULAR_UNLEADED');
+	if (regularPrices.length === 0) throw new Error('No station has a regular price');
 	const midgradePrices = pricesForType(stations, 'MIDGRADE');
 	const premiumPrices = pricesForType(stations, 'PREMIUM');
 	const dieselPrices = pricesForType(stations, 'DIESEL');
@@ -186,8 +186,8 @@ export async function scrapeGasPrices(): Promise<GasPriceSnapshot> {
 		avgMidgrade: avg(midgradePrices),
 		avgPremium: avg(premiumPrices),
 		avgDiesel: avg(dieselPrices),
-		minRegular: regularPrices.length > 0 ? Math.min(...regularPrices) : null,
-		maxRegular: regularPrices.length > 0 ? Math.max(...regularPrices) : null,
+		minRegular: Math.min(...regularPrices),
+		maxRegular: Math.max(...regularPrices),
 		stations
 	});
 }
