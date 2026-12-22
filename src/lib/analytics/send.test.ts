@@ -42,7 +42,13 @@ describe('send', () => {
 		(await load())('phc_x', '$pageview', {}, moment());
 		const [url, init] = fetched.mock.calls[0];
 		expect(url).toBe('/ingest/i/v0/e/');
-		expect(init).toMatchObject({ method: 'POST', keepalive: true, credentials: 'omit' });
+		expect(init).toMatchObject({
+			method: 'POST',
+			keepalive: true,
+			credentials: 'omit',
+			// The browser would otherwise add the page's whole address, query and all.
+			referrerPolicy: 'no-referrer'
+		});
 		const [body] = bodies();
 		expect(body).toMatchObject({
 			api_key: 'phc_x',
@@ -138,6 +144,21 @@ describe('send', () => {
 		send('phc_x', '$pageview', {}, moment());
 		expect(bodies().map((b) => b.properties.test)).toEqual([true, true]);
 		send('phc_x', '$pageview', {}, moment('https://m.com/?analytics_test=0'));
+		expect(fetched).toHaveBeenCalledTimes(2);
+	});
+
+	it('marks and clears test mode with storage blocked, for as long as the page lives', async () => {
+		const broken = () => {
+			throw new Error('blocked');
+		};
+		vi.stubGlobal('localStorage', { getItem: broken, setItem: broken, removeItem: broken });
+		nav({ webdriver: true });
+		const send = await load();
+		send('phc_x', '$pageview', {}, moment('https://m.com/?analytics_test=1'));
+		send('phc_x', '$pageview', {}, moment('https://m.com/map'));
+		expect(bodies().map((b) => b.properties.test)).toEqual([true, true]);
+		send('phc_x', '$pageview', {}, moment('https://m.com/?analytics_test=0'));
+		send('phc_x', '$pageview', {}, moment());
 		expect(fetched).toHaveBeenCalledTimes(2);
 	});
 

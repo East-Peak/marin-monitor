@@ -6,6 +6,11 @@ All notable changes to Marin Monitor are documented here.
 
 ## 2026-12-22
 
+### Fixed — Usage counts carry no page address in their headers
+
+- **The browser no longer adds a `Referer` to `/ingest` requests.** The events never held a page's query, but on `/map` that header did, and the proxy passes headers on.
+- **`?analytics_test=1` works with storage blocked**, for as long as the page is open.
+
 ### Added — Pathogen Watch is back, on CDC's own levels
 
 - **Outdoors & Conditions shows COVID, flu A and RSV in wastewater at the two Marin plants still reporting** (Novato and Central Marin), with the last eight weeks. The levels are CDC's, word for word; the old panel's hand-set cutoffs are gone.
