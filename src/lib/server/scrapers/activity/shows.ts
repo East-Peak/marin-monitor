@@ -4,9 +4,10 @@
  * JSON-LD event pages (Dance Palace, JCC, Tourist Club), and show hub pages.
  */
 import type { NewsItem } from '$lib/types';
+import { compareSoonest } from '$lib/news/order';
 import { stripHtml, safeFetch } from '../shared';
 import type { SourceConfig } from './types';
-import { buildItem } from './helpers';
+import { buildItem, gatherSources } from './helpers';
 import { venueOfSource } from '$lib/config/venues';
 import { parseRssFeed, parseJsonLdEventPage, parseSinglePageItem } from './parsers';
 
@@ -184,34 +185,31 @@ export async function parseMacsEvents(now: number): Promise<NewsItem[]> {
 			)
 		)
 		.filter((item): item is NewsItem => item !== null)
-		.sort((a, b) => a.timestamp - b.timestamp)
+		.sort(compareSoonest)
 		.slice(0, 10);
 }
 
 export async function scrapeShowRssFeeds(now: number): Promise<NewsItem[]> {
-	const items: NewsItem[] = [];
-	for (const source of SHOW_SOURCES) {
-		items.push(
-			...(await parseRssFeed({ ...source, category: 'shows', topics: ['music', 'shows'] }, now))
-		);
-	}
-	return items;
+	return gatherSources(SHOW_SOURCES, (source) =>
+		parseRssFeed({ ...source, category: 'shows', topics: ['music', 'shows'] }, now)
+	);
+}
+
+/** The venues whose own calendar page lists their events. */
+export async function scrapeShowCalendars(now: number): Promise<NewsItem[]> {
+	const calendars = [
+		{ source: "Mac's at 19 Broadway", scrape: () => parseMacsEvents(now) },
+		...SHOW_EVENT_PAGES.map((page) => ({
+			source: page.source,
+			scrape: () =>
+				parseJsonLdEventPage({ ...page, category: 'shows', verification: 'community' }, now)
+		}))
+	];
+	return gatherSources(calendars, (calendar) => calendar.scrape());
 }
 
 export async function scrapeShowsHubs(now: number): Promise<NewsItem[]> {
 	const items: NewsItem[] = [];
-
-	items.push(...(await parseMacsEvents(now)));
-
-	for (const page of SHOW_EVENT_PAGES) {
-		items.push(
-			...(await parseJsonLdEventPage(
-				{ ...page, category: 'shows', verification: 'community' },
-				now
-			))
-		);
-	}
-
 	for (const hub of SHOW_HUBS) {
 		items.push(
 			...(await parseSinglePageItem(

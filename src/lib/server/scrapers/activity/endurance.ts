@@ -4,16 +4,20 @@
  * and event pages (Marinduro, Marin Ultra Challenge, Miwok 100K, Quad Dipsea).
  */
 import type { NewsItem } from '$lib/types';
+import { PACIFIC, pacificDate } from '$lib/dashboard/pacific-time';
+import { compareSoonest } from '$lib/news/order';
 import { stripHtml, safeFetch, parseHtml } from '../shared';
-import type { EventPageConfig } from './types';
+import type { EventPageConfig, LiveScrape } from './types';
 import {
 	buildItem,
 	inferTownFromText,
 	inferSeasonSpanningYear,
 	resolveAnnualMonthDay,
-	getDipseaRaceDate
+	getDipseaRaceDate,
+	raceDay
 } from './helpers';
 import { fetchLastModified } from '../shared';
+import { pacificAt, printedInstant } from '../pacific-dates';
 import { parseEventPage } from './parsers';
 
 const EVENT_PAGES: EventPageConfig[] = [
@@ -39,7 +43,7 @@ const EVENT_PAGES: EventPageConfig[] = [
 		lat: 37.8305,
 		lon: -122.5365,
 		topics: ['running', 'ultra'],
-		fallbackDate: resolveAnnualMonthDay('Mar 14', Date.now(), '08:00:00 PST')?.toISOString(),
+		usualDay: { date: 'Mar 14', time: '08:00' },
 		description: 'Official event page for the Marin Ultra Challenge at Rodeo Beach.'
 	},
 	{
@@ -90,7 +94,7 @@ export async function scrapeWebscorer(now: number): Promise<NewsItem[]> {
 			titleLink.getAttribute('href') || '',
 			'https://www.webscorer.com'
 		).toString();
-		const pubDate = `${date} 12:00:00 PST`;
+		const pubDate = printedInstant(date);
 		const townData = inferTownFromText(`${title} ${location}`);
 		const category = /running/i.test(sport) ? 'endurance' : 'cycling';
 		const item = buildItem(
@@ -130,7 +134,7 @@ export async function scrapeDipseaHome(now: number): Promise<NewsItem[]> {
 				source: 'Dipsea Race',
 				title: stripHtml(rawTitle).replace(/:$/, ''),
 				link,
-				pubDate: posted,
+				pubDate: printedInstant(posted),
 				description: stripHtml(rawBody),
 				content: stripHtml(rawBody),
 				verification: 'official',
@@ -169,13 +173,14 @@ export async function scrapeDipseaHome(now: number): Promise<NewsItem[]> {
 }
 
 export async function scrapeDipseaRaceDate(now: number): Promise<NewsItem[]> {
-	const currentYear = new Date(now).getFullYear();
+	const currentYear = Number(pacificDate(now).slice(0, 4));
 	const items: NewsItem[] = [];
 
 	// Check current year and next year
 	for (const year of [currentYear, currentYear + 1]) {
 		const raceDate = getDipseaRaceDate(year);
 		const dayStr = raceDate.toLocaleDateString('en-US', {
+			timeZone: PACIFIC,
 			weekday: 'long',
 			month: 'long',
 			day: 'numeric',
@@ -206,93 +211,81 @@ export async function scrapeDipseaRaceDate(now: number): Promise<NewsItem[]> {
 }
 
 export async function scrapeB17Racing(now: number): Promise<NewsItem[]> {
-	try {
-		const html = await safeFetch('https://b17racing.com');
-		const items: NewsItem[] = [];
-		const text = stripHtml(html);
+	const html = await safeFetch('https://b17racing.com');
+	const items: NewsItem[] = [];
+	const text = stripHtml(html);
 
-		// Summit Shorty Series -- Wednesday evenings at Camp Tamarancho, Fairfax
-		const shortyDates = text.match(
-			/Summit\s+Shorty[^.]*?(?:March|April|May|June|July|August)[\s\S]*?(?=Crusher|$)/i
-		);
-		if (shortyDates) {
-			const datePattern =
-				/((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2})/gi;
-			let dateMatch;
-			while ((dateMatch = datePattern.exec(shortyDates[0])) !== null) {
-				const raceDate = resolveAnnualMonthDay(dateMatch[1], now, '18:00:00 PST');
-				if (!raceDate || !Number.isFinite(raceDate.getTime())) continue;
+	// Summit Shorty Series -- Wednesday evenings at Camp Tamarancho, Fairfax
+	const shortyDates = text.match(
+		/Summit\s+Shorty[^.]*?(?:March|April|May|June|July|August)[\s\S]*?(?=Crusher|$)/i
+	);
+	if (shortyDates) {
+		const datePattern =
+			/((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2})/gi;
+		let dateMatch;
+		while ((dateMatch = datePattern.exec(shortyDates[0])) !== null) {
+			const raceDate = resolveAnnualMonthDay(dateMatch[1], now, '18:00');
+			if (!raceDate) continue;
 
-				const dayStr = raceDate.toLocaleDateString('en-US', {
-					weekday: 'short',
-					month: 'short',
-					day: 'numeric'
-				});
+			const dayStr = raceDay(raceDate);
 
-				const item = buildItem(
-					{
-						category: 'cycling',
-						source: 'B-17 Racing',
-						title: `Summit Shorty Series · ${dayStr}`,
-						link: 'https://b17racing.com',
-						pubDate: raceDate.toISOString(),
-						description: 'Wednesday evening XC race at Camp Tamarancho, Fairfax.',
-						verification: 'community',
-						town: 'Fairfax',
-						townSlug: 'fairfax',
-						lat: 37.9895,
-						lon: -122.5918,
-						topics: ['cycling', 'mtb', 'racing']
-					},
-					now
-				);
-				if (item) items.push(item);
-			}
+			const item = buildItem(
+				{
+					category: 'cycling',
+					source: 'B-17 Racing',
+					title: `Summit Shorty Series · ${dayStr}`,
+					link: 'https://b17racing.com',
+					pubDate: raceDate.toISOString(),
+					description: 'Wednesday evening XC race at Camp Tamarancho, Fairfax.',
+					verification: 'community',
+					town: 'Fairfax',
+					townSlug: 'fairfax',
+					lat: 37.9895,
+					lon: -122.5918,
+					topics: ['cycling', 'mtb', 'racing']
+				},
+				now
+			);
+			if (item) items.push(item);
 		}
-
-		// Crusher Cup XCO series
-		const crusherDates = text.match(
-			/Crusher\s+Cup[^.]*?(?:March|April|May|June|July|August)[\s\S]*?(?=Summit|$)/i
-		);
-		if (crusherDates) {
-			const datePattern =
-				/((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2})/gi;
-			let dateMatch;
-			while ((dateMatch = datePattern.exec(crusherDates[0])) !== null) {
-				const raceDate = resolveAnnualMonthDay(dateMatch[1], now, '09:00:00 PST');
-				if (!raceDate || !Number.isFinite(raceDate.getTime())) continue;
-
-				const dayStr = raceDate.toLocaleDateString('en-US', {
-					weekday: 'short',
-					month: 'short',
-					day: 'numeric'
-				});
-
-				const item = buildItem(
-					{
-						category: 'cycling',
-						source: 'B-17 Racing',
-						title: `Crusher Cup XCO · ${dayStr}`,
-						link: 'https://b17racing.com',
-						pubDate: raceDate.toISOString(),
-						description: 'Crusher Cup XCO race series in Marin County.',
-						verification: 'community',
-						town: 'Fairfax',
-						townSlug: 'fairfax',
-						lat: 37.9895,
-						lon: -122.5918,
-						topics: ['cycling', 'mtb', 'racing']
-					},
-					now
-				);
-				if (item) items.push(item);
-			}
-		}
-
-		return items.sort((a, b) => a.timestamp - b.timestamp).slice(0, 15);
-	} catch {
-		return [];
 	}
+
+	// Crusher Cup XCO series
+	const crusherDates = text.match(
+		/Crusher\s+Cup[^.]*?(?:March|April|May|June|July|August)[\s\S]*?(?=Summit|$)/i
+	);
+	if (crusherDates) {
+		const datePattern =
+			/((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2})/gi;
+		let dateMatch;
+		while ((dateMatch = datePattern.exec(crusherDates[0])) !== null) {
+			const raceDate = resolveAnnualMonthDay(dateMatch[1], now, '09:00');
+			if (!raceDate) continue;
+
+			const dayStr = raceDay(raceDate);
+
+			const item = buildItem(
+				{
+					category: 'cycling',
+					source: 'B-17 Racing',
+					title: `Crusher Cup XCO · ${dayStr}`,
+					link: 'https://b17racing.com',
+					pubDate: raceDate.toISOString(),
+					description: 'Crusher Cup XCO race series in Marin County.',
+					verification: 'community',
+					town: 'Fairfax',
+					townSlug: 'fairfax',
+					lat: 37.9895,
+					lon: -122.5918,
+					topics: ['cycling', 'mtb', 'racing']
+				},
+				now
+			);
+			if (item) items.push(item);
+		}
+	}
+
+	return items.sort(compareSoonest).slice(0, 15);
 }
 
 export async function scrapeNorcalRaces(now: number): Promise<NewsItem[]> {
@@ -321,8 +314,8 @@ export async function scrapeNorcalRaces(now: number): Promise<NewsItem[]> {
 		const month = parseInt(lastDate[1], 10);
 		const day = parseInt(lastDate[2], 10);
 		const year = inferSeasonSpanningYear(month, now);
-		const raceDate = new Date(year, month - 1, day, 9, 0, 0);
-		if (!Number.isFinite(raceDate.getTime())) continue;
+		const raceDate = pacificAt(year, month, day, '09:00');
+		if (!raceDate) continue;
 
 		const townData = inferTownFromText(venueName);
 		const isMarin = /stafford|novato|tam|fairfax|marin/i.test(venueName);
@@ -358,7 +351,7 @@ export async function scrapeNorcalRaces(now: number): Promise<NewsItem[]> {
 					source: 'NorCal MTB League',
 					title: 'NorCal MTB Race 4: Stafford, Novato',
 					link: 'https://www.norcalmtb.org/races/',
-					pubDate: resolveAnnualMonthDay('Apr 25', now, '09:00:00 PST')?.toISOString(),
+					pubDate: resolveAnnualMonthDay('Apr 25', now, '09:00')?.toISOString(),
 					description:
 						'NorCal MTB race weekend at Stafford Lake with Novato on the league calendar.',
 					verification: 'official',
@@ -377,10 +370,11 @@ export async function scrapeNorcalRaces(now: number): Promise<NewsItem[]> {
 	return items;
 }
 
-export async function scrapeEventPages(now: number): Promise<NewsItem[]> {
-	const items: NewsItem[] = [];
-	for (const eventConfig of EVENT_PAGES) {
-		items.push(...(await parseEventPage(eventConfig, now)));
-	}
-	return items;
+export async function scrapeEventPages(now: number): Promise<LiveScrape> {
+	const pages: LiveScrape[] = [];
+	for (const eventConfig of EVENT_PAGES) pages.push(await parseEventPage(eventConfig, now));
+	return {
+		items: pages.flatMap((page) => page.items),
+		answered: pages.some((page) => page.answered)
+	};
 }

@@ -3,6 +3,12 @@
  */
 import type { NewsItem } from '$lib/types';
 
+/** A live source with fixed items to fall back on: whether the source itself answered. */
+export interface LiveScrape {
+	items: NewsItem[];
+	answered: boolean;
+}
+
 export interface SourceConfig {
 	source: string;
 	url: string;
@@ -27,7 +33,8 @@ export interface EventPageConfig {
 	datePatterns?: RegExp[];
 	regPatterns?: RegExp[];
 	regLinkPattern?: RegExp;
-	fallbackDate?: string;
+	/** An annual event's usual day, for when its page gives none. */
+	usualDay?: { date: string; time: string };
 	description?: string;
 	verification?: string;
 }

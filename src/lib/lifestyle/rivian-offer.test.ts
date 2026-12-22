@@ -163,9 +163,9 @@ describe('the sheet reads the record, and its end is enforced at read time', () 
 
 	it('a cached page is capped at the offer’s end', () => {
 		const stored = priceSheet(larkspur, reads, new Date('2026-12-30T14:30:00Z'));
-		const near = new Date('2026-12-31T23:55:00.000Z');
-		expect(offerCacheControl([stored], near, 600, 3600)).toBe(
-			'public, s-maxage=299, stale-while-revalidate=0'
+		const near = new Date('2027-01-01T07:55:00.000Z');
+		expect(offerCacheControl({ budgets: [stored], anchors: [] }, near, 600, 3600)).toBe(
+			'public, s-maxage=300, stale-while-revalidate=0'
 		);
 	});
 });

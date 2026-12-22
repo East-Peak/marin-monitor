@@ -980,12 +980,18 @@ describe('buildAirportWeatherSummary', () => {
 		dewpoint: 10,
 		fogRisk: false,
 		rawMetar: '',
-		observationTime: ''
+		observationTime: '2026-12-22T01:00:00.000Z'
 	};
 
 	it('builds basic summary without ceiling or gust', () => {
 		const summary = buildAirportWeatherSummary(BASE_WEATHER);
 		expect(summary).toBe('VFR · 10 vis · 270° 12 kt');
+	});
+
+	it('says when the report gives no time', () => {
+		expect(buildAirportWeatherSummary({ ...BASE_WEATHER, observationTime: null })).toBe(
+			'VFR · 10 vis · 270° 12 kt · Observation time unknown'
+		);
 	});
 
 	it('includes ceiling when present', () => {

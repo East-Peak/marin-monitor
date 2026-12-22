@@ -89,6 +89,10 @@ export const GET: RequestHandler = async ({ request }) => {
 		if (!data.issues.every(hasId)) {
 			throw new Error('SeeClickFix API: an issues row has no positive integer id');
 		}
+		// The whole county files dozens in seven days: none is a broken answer, not a quiet week.
+		if (data.issues.length === 0) {
+			throw new Error('SeeClickFix API: no issues in the whole county for seven days');
+		}
 		const issues: SeeClickFixIssue[] = data.issues;
 
 		// Download and store photos, rewrite URLs to our blob CDN

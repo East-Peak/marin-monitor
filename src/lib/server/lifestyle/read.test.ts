@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BlobApi } from '$lib/server/news/snapshot-store';
 import type { LiveKey, LiveRead, LiveReads, PricedBudget } from '$lib/lifestyle/model';
+import { priceAnchors } from '$lib/lifestyle/anchors';
 import { priceSheet } from '$lib/lifestyle/price';
 import { SHEETS } from '$lib/lifestyle/sheets';
 import { LIFESTYLE_KEY, type LifestyleSnapshot } from './producer';
@@ -334,5 +335,23 @@ describe('an offer that ends between runs (Codex R2 P1)', () => {
 			availability: 'unavailable'
 		});
 		expect(after!.current.budgets[0].breakEven).toBeNull();
+	});
+});
+
+describe('the comparisons age between runs, as the budgets do', () => {
+	it('reads the 2026 minimum wage stale once 2026 is over in Marin', async () => {
+		const current = { ...snapshot([]), anchors: priceAnchors(new Date('2026-12-28T14:30:00Z')) };
+		const text = JSON.stringify({ current, history: [] });
+		const wage = async (now: string) =>
+			(await readLifestyleDoc(api(text), signal, new Date(now)))!.current.anchors.find(
+				(a) => a.id === 'minimumWageTakeHome'
+			)!;
+		expect((await wage('2027-01-01T07:59:59Z')).availability).toBe('ok');
+		const after = await wage('2027-01-01T08:00:00Z');
+		expect(after.availability).toBe('stale');
+		expect(after.inputs.find((i) => i.name === 'hourly')).toMatchObject({
+			availability: 'stale',
+			reason: 'past 2026-12-31'
+		});
 	});
 });

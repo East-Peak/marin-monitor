@@ -5,6 +5,7 @@
  * comes from the sheet, the cited catalogue or a live read (unit conversions
  * aside: 12 months, 52 weeks).
  */
+import { pacificDayEnd } from '$lib/dashboard/pacific-time';
 import type {
 	Availability,
 	CitedSource,
@@ -155,10 +156,9 @@ export function defineSheet(sheet: HouseholdSheet): HouseholdSheet {
 	return deepFreeze(structuredClone(sheet));
 }
 
-const endOfDay = (date: string) => Date.parse(`${date}T23:59:59.999Z`);
-/** Past an offer's last day (UTC), or an end we cannot read: it prices nothing. */
+/** Past an offer's last day in Marin, or an end we cannot read: it prices nothing. */
 export const offerEnded = (validUntil: string, now: Date) =>
-	!(now.getTime() <= endOfDay(validUntil));
+	!(now.getTime() < pacificDayEnd(validUntil));
 
 export function priceInput(name: string, spec: InputSpec, live: LiveReads, now: Date): PricedInput {
 	switch (spec.class) {
@@ -185,8 +185,8 @@ export function priceInput(name: string, spec: InputSpec, live: LiveReads, now: 
 				if (used.availability === 'ok') return used;
 			}
 			const src: CitedSource = CITED[spec.cite];
-			const lapsed = now.getTime() > endOfDay(src.checkedAt) + src.recheckDays * DAY_MS;
-			const ended = src.validUntil !== undefined && now.getTime() > endOfDay(src.validUntil);
+			const lapsed = now.getTime() >= pacificDayEnd(src.checkedAt) + src.recheckDays * DAY_MS;
+			const ended = src.validUntil !== undefined && offerEnded(src.validUntil, now);
 			const reason = ended ? `past ${src.validUntil}` : lapsed ? 're-check due' : undefined;
 			return {
 				name,

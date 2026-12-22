@@ -87,7 +87,7 @@ function parseMetar(observations: MetarObs[], icao: string): AirportWeather | nu
 		dewpoint: dewp,
 		fogRisk,
 		rawMetar: obs.rawOb ?? '',
-		observationTime: obs.reportTime ?? new Date().toISOString()
+		observationTime: obs.reportTime ?? null
 	};
 }
 

@@ -1,10 +1,15 @@
 import { createDataFetcher, createDataFetcherWithStatus } from './data-fetcher';
 import type { NewsItem } from '$lib/types';
 
+/** The stored items; an undated one's time is NaN, which JSON can only carry as null. */
+const storedItems = (body: unknown): NewsItem[] =>
+	(body as NewsItem[]).map((item) => ({ ...item, timestamp: item.timestamp ?? NaN }));
+
 export const fetchSupplementalActivityFeeds = createDataFetcher<NewsItem[]>(
 	'/api/data/activity',
 	'ACTIVITY',
-	[]
+	[],
+	storedItems
 );
 
 /** The activity items with the time the cron wrote them (null when the payload doesn't say). */
@@ -19,7 +24,7 @@ export const fetchActivityReadWithStatus = createDataFetcherWithStatus<ActivityR
 	'ACTIVITY',
 	{ items: [], syncedAt: null },
 	(body, response) => ({
-		items: body as NewsItem[],
+		items: storedItems(body),
 		syncedAt: response.headers.get('X-Synced-At')
 	})
 );

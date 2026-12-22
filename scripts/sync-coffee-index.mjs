@@ -5,7 +5,7 @@
  * Runs on the Mac mini via launchd (residential IP; see scripts/sync-runner.sh) and writes a generic multi-drink blob.
  */
 
-import { head, put } from '@vercel/blob';
+import { put } from '@vercel/blob';
 import { chromium } from '@playwright/test';
 import {
 	CAPPUCCINO_USER_AGENT,
@@ -27,6 +27,7 @@ import {
 	toCoffeeIndexHistoryEntry
 } from '../src/lib/server/scrapers/coffee-index.shared.js';
 import { readSuccessfulScrapeAt } from './shared/scrape-metadata.mjs';
+import { readStored } from './shared/stored-json.mjs';
 
 const BLOB_KEY = 'marin-coffee-index.json';
 const LEGACY_CAPPUCCINO_BLOB_KEY = 'marin-cappuccino.json';
@@ -49,23 +50,8 @@ if (!token && !dryRun) {
 	process.exit(1);
 }
 
-async function readBlobJson(key) {
-	if (!token) return null;
-
-	try {
-		const blob = await head(key, { token });
-		const response = await fetch(blob.downloadUrl, {
-			headers: { Authorization: `Bearer ${token}` }
-		});
-		if (response.ok) {
-			return await response.json();
-		}
-	} catch {
-		// Blob not found or temporarily unavailable.
-	}
-
-	return null;
-}
+/** A dry run may have no token, and then nothing stored. */
+const readIndex = (key) => (token ? readStored(key, token) : { current: null, history: [] });
 
 function normalizeLegacyCappuccinoShop(shop) {
 	const cappuccino = DRINKS_BY_ID.get('cappuccino');
@@ -223,12 +209,10 @@ async function main() {
 	const start = Date.now();
 	console.log('[sync-coffee-index] Starting...');
 
-	const existing = (await readBlobJson(BLOB_KEY)) ?? {
-		current: null,
-		history: []
-	};
+	// What a failed shop falls back to, and the history. Unreadable stops the run.
+	const existing = await readIndex(BLOB_KEY);
 	const legacyCappuccino =
-		existing.current === null ? await readBlobJson(LEGACY_CAPPUCCINO_BLOB_KEY) : null;
+		existing.current === null ? await readIndex(LEGACY_CAPPUCCINO_BLOB_KEY) : null;
 	const previousShops = existing.current?.shops?.length
 		? existing.current.shops
 		: (legacyCappuccino?.current?.shops ?? []).map(normalizeLegacyCappuccinoShop);
@@ -297,6 +281,7 @@ async function main() {
 	results.sort((a, b) => (SHOP_ORDER.get(a.id) ?? 0) - (SHOP_ORDER.get(b.id) ?? 0));
 
 	const coverage = summarizeMenuCoverage(results);
+	if (coverage.liveMenuShopCount === 0) throw new Error('No shop gave a live menu');
 	const freshCoverage = hasFreshCoffeeIndexCoverage(
 		coverage.liveMenuShopCount,
 		LIVE_PRICE_ELIGIBLE_SHOP_COUNT,
@@ -318,8 +303,8 @@ async function main() {
 	const shouldAppendHistory = freshCoverage || (!existing.current && snapshot.pricedShopCount > 0);
 	const history = (
 		shouldAppendHistory
-			? [toCoffeeIndexHistoryEntry(snapshot), ...(existing.history ?? [])]
-			: (existing.history ?? [])
+			? [toCoffeeIndexHistoryEntry(snapshot), ...existing.history]
+			: existing.history
 	).slice(0, MAX_HISTORY);
 	const data = {
 		current: snapshot,

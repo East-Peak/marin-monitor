@@ -331,7 +331,7 @@ describe('a live input’s own times (COSTDATA-1)', () => {
 	});
 
 	it('reads an offer past its end unavailable, carrying no value, however fresh the read', () => {
-		const after = new Date('2026-11-03T00:00:01.000Z');
+		const after = new Date('2026-11-03T08:00:01.000Z');
 		const reads = liveReads({
 			'pge.ev2a.offPeak': { ...dated('2026-11-02'), observedAt: after.toISOString() }
 		});
@@ -345,7 +345,7 @@ describe('a live input’s own times (COSTDATA-1)', () => {
 	});
 
 	it('keeps the offer through its last day', () => {
-		const lastDay = new Date('2026-11-02T23:00:00.000Z');
+		const lastDay = new Date('2026-11-03T07:59:00.000Z');
 		const b = priceSheet(
 			defineSheet(base()),
 			liveReads({ 'pge.ev2a.offPeak': dated('2026-11-02') }),
