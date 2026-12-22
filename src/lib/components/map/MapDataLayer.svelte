@@ -70,6 +70,7 @@
 		bindStoryPlaceClick,
 		clickHitsStoryPlace,
 		bindEmptyClick,
+		bindFireZoneClick,
 		bindLayerGroupClick,
 		bindTownSelectionClick,
 		clickHitsVisibleStravaFeature
@@ -324,8 +325,7 @@
 			});
 		});
 
-		bindLayerGroupClick(map, fireZoneTriggerLayers, (e: MapLayerMouseEvent) => {
-			if (clickHitsVisibleStravaFeature(map, e)) return;
+		bindFireZoneClick(map, (e) => {
 			const feature = e.features?.[0];
 			const name = String(feature?.properties?.name ?? 'Fire zone');
 			const desc = String(feature?.properties?.desc ?? '').trim();

@@ -49,14 +49,6 @@ describe('map click priority (real MapLibre delegation)', () => {
 		map.click();
 		expect(calls).toEqual([]);
 	});
-	it('a fire zone over a town inspects the zone and never selects the town (Codex PR3 #1)', async () => {
-		const { map, calls } = await wire({
-			...TOWN,
-			'fire-zones-layer': [{ properties: { id: 'fz1' } }]
-		});
-		map.click();
-		expect(calls).toEqual([]);
-	});
 	it('a bare town click still selects the town', async () => {
 		const { map, calls } = await wire(TOWN);
 		map.click();
@@ -111,6 +103,29 @@ describe('camera wedges are the lowest click priority (MAPX4)', () => {
 		});
 		map.click();
 		expect(calls).toEqual(['cam:alert-tam-west']);
+	});
+});
+
+describe('a fire zone yields to a town circle, like a wedge', () => {
+	async function wireZones(hits: Hits) {
+		const { bindFireZoneClick, bindTownSelectionClick } = await import('./map-interactions');
+		const map = await delegatingMap(hits);
+		const calls: string[] = [];
+		bindTownSelectionClick(map, (slug) => calls.push(`town:${slug}`));
+		bindFireZoneClick(map, (e) => calls.push(`zone:${e.features?.[0]?.properties?.id}`));
+		return { map, calls };
+	}
+	const ZONE = { 'fire-zones-layer': [{ properties: { id: 'fz1' } }] };
+
+	it('a bare fire zone inspects the zone', async () => {
+		const { map, calls } = await wireZones(ZONE);
+		map.click();
+		expect(calls).toEqual(['zone:fz1']);
+	});
+	it('a town circle in a fire zone selects the town alone, never both (Codex PR3 #1)', async () => {
+		const { map, calls } = await wireZones({ ...ZONE, ...TOWN });
+		map.click();
+		expect(calls).toEqual(['town:novato']);
 	});
 });
 
