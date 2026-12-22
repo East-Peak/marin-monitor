@@ -54,6 +54,14 @@ describe('map click priority (real MapLibre delegation)', () => {
 		map.click();
 		expect(calls).toEqual(['town:novato']);
 	});
+	it('a click on a town where its label overlaps its circle selects it once: a second would clear it', async () => {
+		const { map, calls } = await wire({
+			...TOWN,
+			'towns-label': [{ properties: { slug: 'novato' } }]
+		});
+		map.click();
+		expect(calls).toEqual(['town:novato']);
+	});
 	it('a hidden inspection layer does not block town selection', async () => {
 		const { map, calls } = await wire({ ...TOWN, ...PIN });
 		(map as unknown as { getLayoutProperty: (id: string) => string }).getLayoutProperty = (id) =>

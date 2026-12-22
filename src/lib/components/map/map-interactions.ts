@@ -313,7 +313,8 @@ export function bindStoryPlaceClick(map: MapLibreMap, onStory: (id: string) => v
  * so inspecting a pin, station or incident never changes the global town.
  */
 export function bindTownSelectionClick(map: MapLibreMap, onTownClick: (townSlug: string) => void) {
-	bindLayerGroupClick(map, [...TOWN_CLICK_LAYERS], (e: MapLayerMouseEvent) => {
+	// One listener for both layers: a label over its circle is one click, and a second would clear it.
+	map.on('click', [...TOWN_CLICK_LAYERS], (e: MapLayerMouseEvent) => {
 		// A wedge, an area halo or a fire zone yields to towns, so it can't block one either.
 		if (clickHitsVisibleStravaFeature(map, e)) return;
 		if (clickHitsInspectionTarget(map, e, [...UNDERLAYS, FIRE_ZONE_LAYER])) return;
