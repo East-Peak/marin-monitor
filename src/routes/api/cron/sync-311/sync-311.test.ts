@@ -41,12 +41,12 @@ describe('GET /api/cron/sync-311 never stamps a fresh time on a non-answer (map 
 		}
 	);
 
-	it('a genuine empty week (issues: []) is a real success and is written', async () => {
+	it('no issue in the whole county for seven days is a broken answer: it normally holds dozens', async () => {
 		fetchWithTimeout.mockResolvedValue(
 			new Response(JSON.stringify({ issues: [] }), { status: 200 })
 		);
 		const res = await call();
-		expect(res.status).toBe(200);
-		expect(put).toHaveBeenCalledTimes(1);
+		expect(res.status).toBe(500);
+		expect(put).not.toHaveBeenCalled();
 	});
 });

@@ -8,9 +8,10 @@
  * Computes median walk price and monthly cost at 3 walks/week.
  */
 
-import { put, head } from '@vercel/blob';
+import { put } from '@vercel/blob';
 import { proxyFetch } from './shared/proxy-fetch.mjs';
 import { withPreservedSuccessfulScrapeMetadata } from './shared/scrape-metadata.mjs';
+import { readStored } from './shared/stored-json.mjs';
 
 const BLOB_KEY = 'marin-dog-walker.json';
 const MAX_HISTORY = 24; // 2 years at monthly
@@ -168,47 +169,26 @@ async function main() {
 	const start = Date.now();
 	console.log('[sync-dog-walker] Starting...');
 
-	let walkerPrices;
-	try {
-		walkerPrices = await scrapeDogWalkerRates();
-	} catch (err) {
-		console.error(`[sync-dog-walker] Scrape failed: ${err.message}`);
-		// Continue with empty — will use fallback
-		walkerPrices = [];
-	}
+	const walkerPrices = await scrapeDogWalkerRates();
+	if (walkerPrices.length === 0) throw new Error('No walker prices on the page');
 
-	const scraped = walkerPrices.length > 0;
 	const midpoints = walkerPrices.map((w) => w.midpoint);
 	const allMins = walkerPrices.map((w) => w.min);
 	const allMaxes = walkerPrices.map((w) => w.max);
 
-	// Use scraped data or known fallbacks
-	const medianWalkPrice = computeMedian(midpoints) ?? 30;
+	const medianWalkPrice = computeMedian(midpoints);
 	const avgWalkPrice =
-		midpoints.length > 0
-			? Math.round((midpoints.reduce((a, b) => a + b, 0) / midpoints.length) * 100) / 100
-			: 30;
-	const minWalkPrice = allMins.length > 0 ? Math.min(...allMins) : 15;
-	const maxWalkPrice = allMaxes.length > 0 ? Math.max(...allMaxes) : 45;
+		Math.round((midpoints.reduce((a, b) => a + b, 0) / midpoints.length) * 100) / 100;
+	const minWalkPrice = Math.min(...allMins);
+	const maxWalkPrice = Math.max(...allMaxes);
 
 	// Monthly cost: 3 walks/week × 4.3 weeks/month
 	const walksPerWeek = 3;
 	const weeksPerMonth = 4.3;
 	const monthlyAt3xWeek = Math.round(medianWalkPrice * walksPerWeek * weeksPerMonth);
 
-	// Read existing blob
-	let existing = { current: null, history: [] };
-	try {
-		const blob = await head(BLOB_KEY, { token });
-		const res = await fetch(blob.downloadUrl, {
-			headers: { Authorization: `Bearer ${token}` }
-		});
-		if (res.ok) {
-			existing = await res.json();
-		}
-	} catch {
-		console.log('[sync-dog-walker] No existing blob, starting fresh');
-	}
+	// Read just before the write, so a run that finished meanwhile keeps its entry.
+	const existing = await readStored(BLOB_KEY, token);
 
 	// "The Dog" monthly (walks + grooming + food + vet amortized)
 	// Dog walker component only — the static item covers the full dog cost
@@ -224,11 +204,11 @@ async function main() {
 			maxWalkPrice,
 			monthlyAt3xWeek,
 			monthlyWalkerOnly,
-			scraped,
-			source: scraped ? 'thumbtack.com' : 'fallback'
+			scraped: true,
+			source: 'thumbtack.com'
 		},
 		{
-			wasLive: scraped,
+			wasLive: true,
 			previous: existing.current,
 			includeLegacyLastLive: true
 		}

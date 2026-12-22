@@ -1,8 +1,8 @@
-import { put, head } from '@vercel/blob';
+import { put } from '@vercel/blob';
 import { env } from '$env/dynamic/private';
 import { verifyCronAuth } from '$lib/server/cron-auth';
 import { cronErrorResponse } from '$lib/server/cron-response';
-import { fetchWithTimeout } from '$lib/server/fetch-utils';
+import { readHistory, readStoredJson } from '$lib/server/stored-json';
 import {
 	buildCompositeSnapshot,
 	type CompositeInputs,
@@ -36,24 +36,6 @@ const IKON_PASS_BLOB_KEY = 'marin-ikon-pass.json';
 const DOG_WALKER_BLOB_KEY = 'marin-dog-walker.json';
 const RIVIAN_LEASE_BLOB_KEY = 'marin-rivian-lease.json';
 
-/** Read a blob by key, returning null if it doesn't exist */
-async function readBlob<T>(blobKey: string): Promise<T | null> {
-	try {
-		const blob = await head(blobKey, { token: env.BLOB_READ_WRITE_TOKEN });
-		const res = await fetchWithTimeout(
-			blob.downloadUrl,
-			{ headers: { Authorization: `Bearer ${env.BLOB_READ_WRITE_TOKEN}` } },
-			8000
-		);
-		if (res.ok) {
-			return (await res.json()) as T;
-		}
-	} catch {
-		// Blob doesn't exist yet
-	}
-	return null;
-}
-
 /** Strip marinNumber.items from a snapshot to keep history entries small */
 function toHistoryEntry(snapshot: CompositeSnapshot): CompositeSnapshot {
 	return {
@@ -74,7 +56,7 @@ export const GET: RequestHandler = async ({ request }) => {
 
 	const start = Date.now();
 	try {
-		// Read all index blobs in parallel
+		// Read all index blobs in parallel. A missing one falls back; an unreadable one stops the run.
 		const [
 			grocery,
 			coffee,
@@ -89,18 +71,18 @@ export const GET: RequestHandler = async ({ request }) => {
 			dogWalker,
 			rivianLease
 		] = await Promise.all([
-			readBlob<unknown>(GROCERY_BLOB_KEY).then(frozenBasket),
-			readBlob<CoffeeIndexData>(COFFEE_INDEX_BLOB_KEY),
-			readBlob<CoffeeData>(CAPPUCCINO_BLOB_KEY),
-			readBlob<WineIndexData>(WINE_INDEX_BLOB_KEY),
-			readBlob<FitnessData>(FITNESS_BLOB_KEY),
-			readBlob<SchoolIndexData>(SCHOOL_TUITION_BLOB_KEY),
-			readBlob<unknown>(HOUSING_BLOB_KEY).then(housingMonths),
-			readBlob<GasPriceData>(GAS_BLOB_KEY),
-			readBlob<CampPriceData>(CAMP_PRICES_BLOB_KEY),
-			readBlob<IkonPassData>(IKON_PASS_BLOB_KEY),
-			readBlob<DogWalkerData>(DOG_WALKER_BLOB_KEY),
-			readBlob<RivianLeaseData>(RIVIAN_LEASE_BLOB_KEY)
+			readStoredJson<unknown>(GROCERY_BLOB_KEY).then(frozenBasket),
+			readStoredJson<CoffeeIndexData>(COFFEE_INDEX_BLOB_KEY),
+			readStoredJson<CoffeeData>(CAPPUCCINO_BLOB_KEY),
+			readStoredJson<WineIndexData>(WINE_INDEX_BLOB_KEY),
+			readStoredJson<FitnessData>(FITNESS_BLOB_KEY),
+			readStoredJson<SchoolIndexData>(SCHOOL_TUITION_BLOB_KEY),
+			readStoredJson<unknown>(HOUSING_BLOB_KEY).then(housingMonths),
+			readStoredJson<GasPriceData>(GAS_BLOB_KEY),
+			readStoredJson<CampPriceData>(CAMP_PRICES_BLOB_KEY),
+			readStoredJson<IkonPassData>(IKON_PASS_BLOB_KEY),
+			readStoredJson<DogWalkerData>(DOG_WALKER_BLOB_KEY),
+			readStoredJson<RivianLeaseData>(RIVIAN_LEASE_BLOB_KEY)
 		]);
 
 		const inputs: CompositeInputs = {
@@ -119,24 +101,10 @@ export const GET: RequestHandler = async ({ request }) => {
 
 		const snapshot = buildCompositeSnapshot(inputs);
 
-		// Read existing composite blob to append history
-		let existing: CompositeData = { current: null, history: [] };
-		try {
-			const blob = await head(COMPOSITE_BLOB_KEY, { token: env.BLOB_READ_WRITE_TOKEN });
-			const res = await fetchWithTimeout(
-				blob.downloadUrl,
-				{ headers: { Authorization: `Bearer ${env.BLOB_READ_WRITE_TOKEN}` } },
-				8000
-			);
-			if (res.ok) {
-				existing = (await res.json()) as CompositeData;
-			}
-		} catch {
-			// No existing blob -- start fresh
-		}
+		const stored = await readHistory<CompositeData['history'][number]>(COMPOSITE_BLOB_KEY);
 
 		// Append to history (capped), stripping items from history entries
-		const history = [toHistoryEntry(snapshot), ...existing.history].slice(0, MAX_COMPOSITE_HISTORY);
+		const history = [toHistoryEntry(snapshot), ...stored].slice(0, MAX_COMPOSITE_HISTORY);
 
 		const data: CompositeData = {
 			current: snapshot,

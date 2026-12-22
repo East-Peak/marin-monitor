@@ -5,7 +5,7 @@
  */
 import type { NewsItem } from '$lib/types';
 import { stripHtml, safeFetch, parseHtml } from '../shared';
-import type { SourceConfig } from './types';
+import type { LiveScrape, SourceConfig } from './types';
 import { buildItem, buildPacificsScheduleUrl, inferLikelyCalendarYear } from './helpers';
 import { parseRssFeed, parseSinglePageItem } from './parsers';
 
@@ -93,10 +93,12 @@ const SPORTS_HUBS: SourceConfig[] = [
 	}
 ];
 
-export async function scrapePacificsSchedule(now: number): Promise<NewsItem[]> {
+export async function scrapePacificsSchedule(now: number): Promise<LiveScrape> {
 	const scheduleUrl = buildPacificsScheduleUrl(now);
+	let answered = false;
 	try {
 		const html = await safeFetch(scheduleUrl);
+		answered = true;
 		const items: NewsItem[] = [];
 		const doc = parseHtml(html);
 
@@ -162,15 +164,15 @@ export async function scrapePacificsSchedule(now: number): Promise<NewsItem[]> {
 		}
 
 		if (items.length > 0) {
-			return items.sort((a, b) => a.timestamp - b.timestamp).slice(0, 20);
+			return { items: items.sort((a, b) => a.timestamp - b.timestamp).slice(0, 20), answered };
 		}
 	} catch {
 		// Fall through to hub fallback
 	}
 
 	const pacificsHub = SPORTS_HUBS.find((h) => h.source === 'San Rafael Pacifics');
-	if (!pacificsHub) return [];
-	return parseSinglePageItem(
+	if (!pacificsHub) return { items: [], answered };
+	const items = await parseSinglePageItem(
 		{
 			source: pacificsHub.source,
 			category: 'prep',
@@ -184,65 +186,60 @@ export async function scrapePacificsSchedule(now: number): Promise<NewsItem[]> {
 		},
 		now
 	);
+	return { items, answered };
 }
 
 export async function scrapeMarinRowingCalendar(now: number): Promise<NewsItem[]> {
-	try {
-		const json = await safeFetch('https://www.marinrowing.org/calendar?format=json');
-		const data = JSON.parse(json) as Record<string, unknown>;
-		const mainContent = (data.mainContent as string) || '';
-		if (!mainContent) return [];
+	const json = await safeFetch('https://www.marinrowing.org/calendar?format=json');
+	const data = JSON.parse(json) as Record<string, unknown>;
+	const mainContent = (data.mainContent as string) || '';
+	if (!mainContent) return [];
 
-		const items: NewsItem[] = [];
-		// Extract events from <strong>DATE</strong> EVENT_NAME patterns
-		const eventPattern =
-			/<strong>\s*((?:Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday),?\s+)?(\w+\s+\d{1,2}(?:\s*[-–]\s*\d{1,2})?(?:,?\s*\d{4})?)\s*<\/strong>\s*([^<]+)/gi;
-		let match;
-		while ((match = eventPattern.exec(mainContent)) !== null) {
-			const rawDate = match[2].trim();
-			const eventName = stripHtml(match[3]).trim();
-			if (!eventName || eventName.length < 3) continue;
+	const items: NewsItem[] = [];
+	// Extract events from <strong>DATE</strong> EVENT_NAME patterns
+	const eventPattern =
+		/<strong>\s*((?:Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday),?\s+)?(\w+\s+\d{1,2}(?:\s*[-–]\s*\d{1,2})?(?:,?\s*\d{4})?)\s*<\/strong>\s*([^<]+)/gi;
+	let match;
+	while ((match = eventPattern.exec(mainContent)) !== null) {
+		const rawDate = match[2].trim();
+		const eventName = stripHtml(match[3]).trim();
+		if (!eventName || eventName.length < 3) continue;
 
-			// Parse the date -- add current year if not present
-			let dateStr = rawDate;
-			if (!/\d{4}/.test(dateStr)) {
-				dateStr += `, ${inferLikelyCalendarYear(dateStr, now)}`;
-			}
-			// Handle date ranges like "March 26-29" -- use the first date
-			dateStr = dateStr.replace(/\s*[-–]\s*\d{1,2}/, '');
-			const eventDate = new Date(`${dateStr} 08:00:00 PST`);
-			if (!Number.isFinite(eventDate.getTime())) continue;
-
-			const item = buildItem(
-				{
-					category: 'outdoors',
-					source: 'Marin Rowing Association',
-					title: eventName,
-					link: 'https://www.marinrowing.org/calendar',
-					pubDate: eventDate.toISOString(),
-					description: `Marin Rowing Association event: ${eventName}.`,
-					verification: 'community',
-					town: 'Greenbrae',
-					townSlug: 'greenbrae',
-					lat: 37.9398,
-					lon: -122.5283,
-					topics: ['rowing', 'regatta']
-				},
-				now
-			);
-			if (item) items.push(item);
+		// Parse the date -- add current year if not present
+		let dateStr = rawDate;
+		if (!/\d{4}/.test(dateStr)) {
+			dateStr += `, ${inferLikelyCalendarYear(dateStr, now)}`;
 		}
+		// Handle date ranges like "March 26-29" -- use the first date
+		dateStr = dateStr.replace(/\s*[-–]\s*\d{1,2}/, '');
+		const eventDate = new Date(`${dateStr} 08:00:00 PST`);
+		if (!Number.isFinite(eventDate.getTime())) continue;
 
-		return items.sort((a, b) => a.timestamp - b.timestamp).slice(0, 15);
-	} catch {
-		return [];
+		const item = buildItem(
+			{
+				category: 'outdoors',
+				source: 'Marin Rowing Association',
+				title: eventName,
+				link: 'https://www.marinrowing.org/calendar',
+				pubDate: eventDate.toISOString(),
+				description: `Marin Rowing Association event: ${eventName}.`,
+				verification: 'community',
+				town: 'Greenbrae',
+				townSlug: 'greenbrae',
+				lat: 37.9398,
+				lon: -122.5283,
+				topics: ['rowing', 'regatta']
+			},
+			now
+		);
+		if (item) items.push(item);
 	}
+
+	return items.sort((a, b) => a.timestamp - b.timestamp).slice(0, 15);
 }
 
 export async function scrapeSportsHubs(now: number): Promise<NewsItem[]> {
 	const items: NewsItem[] = [];
-
-	items.push(...(await scrapePacificsSchedule(now)));
 
 	for (const hub of SPORTS_HUBS) {
 		if (hub.source === 'San Rafael Pacifics') continue;

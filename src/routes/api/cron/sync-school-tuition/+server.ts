@@ -1,8 +1,9 @@
-import { put, head } from '@vercel/blob';
+import { put } from '@vercel/blob';
 import { env } from '$env/dynamic/private';
 import { computeSchoolSnapshot } from '$lib/server/scrapers/school-tuition';
 import { verifyCronAuth } from '$lib/server/cron-auth';
 import { cronErrorResponse } from '$lib/server/cron-response';
+import { readHistory } from '$lib/server/stored-json';
 import { SCHOOL_TUITION_BLOB_KEY, MAX_SCHOOL_HISTORY } from '$lib/config/schools';
 import type { RequestHandler } from './$types';
 import type { SchoolIndexData, SchoolSnapshot } from '$lib/types/school';
@@ -32,22 +33,10 @@ export const GET: RequestHandler = async ({ request }) => {
 	try {
 		const snapshot = computeSchoolSnapshot();
 
-		// Read existing blob to append history
-		let existing: SchoolIndexData = { current: null, history: [] };
-		try {
-			const blob = await head(SCHOOL_TUITION_BLOB_KEY, { token: env.BLOB_READ_WRITE_TOKEN });
-			const res = await fetch(blob.downloadUrl, {
-				headers: { Authorization: `Bearer ${env.BLOB_READ_WRITE_TOKEN}` }
-			});
-			if (res.ok) {
-				existing = (await res.json()) as SchoolIndexData;
-			}
-		} catch {
-			// No existing blob -- start fresh
-		}
+		const stored = await readHistory<SchoolIndexData['history'][number]>(SCHOOL_TUITION_BLOB_KEY);
 
 		// Append to history (capped), omitting schools[] from history entries
-		const history = [toHistoryEntry(snapshot), ...existing.history].slice(0, MAX_SCHOOL_HISTORY);
+		const history = [toHistoryEntry(snapshot), ...stored].slice(0, MAX_SCHOOL_HISTORY);
 
 		const data: SchoolIndexData = {
 			current: snapshot,

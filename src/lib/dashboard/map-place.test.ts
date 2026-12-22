@@ -24,11 +24,12 @@ vi.mock('$lib/server/scrapers/shared', async (orig) => ({
 	fetchLastModified: vi.fn(async () => '2026-10-18T20:25:00Z')
 }));
 
-const { scrapeShowRssFeeds, scrapeShowsHubs } = await import('$lib/server/scrapers/activity/shows');
+const { scrapeShowRssFeeds, scrapeShowCalendars, scrapeShowsHubs } =
+	await import('$lib/server/scrapers/activity/shows');
 const { placeOf } = await import('./map-place');
 
 const NOW = Date.parse('2026-09-27T12:00:00-07:00');
-const items = [...(await scrapeShowRssFeeds(NOW)), ...(await scrapeShowsHubs(NOW))];
+const items = [...(await scrapeShowRssFeeds(NOW)), ...(await scrapeShowCalendars(NOW))];
 const titled = (part: string) => {
 	const hit = items.find((i) => i.title.includes(part));
 	if (!hit) throw new Error(`no item titled …${part}…`);
@@ -104,8 +105,8 @@ describe('placeOf: a show is placed only at a confirmed venue (NEWSPIN1)', () =>
 		expect(placeOf(item)).toEqual({ kind: 'none' });
 	});
 
-	it('hub pages → not mapped', () => {
-		const hubs = items.filter((i) => !i.venueId);
+	it('hub pages → not mapped', async () => {
+		const hubs = await scrapeShowsHubs(NOW);
 		expect(hubs.length).toBeGreaterThan(0);
 		for (const hub of hubs) expect(placeOf(hub)).toEqual({ kind: 'none' });
 	});

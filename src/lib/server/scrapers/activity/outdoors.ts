@@ -4,6 +4,7 @@
  * (Point Reyes Light fishing, Marin IJ fishing, Marin Magazine farm).
  */
 import type { NewsItem } from '$lib/types';
+import { gatherSources } from './helpers';
 import { parseSinglePageItem, parseFilteredFeedCategory } from './parsers';
 
 const FISHING_PAGES = [
@@ -22,6 +23,72 @@ const FISHING_PAGES = [
 	{
 		title: 'Crab trap and season regulations',
 		url: 'https://wildlife.ca.gov/Fishing/Ocean/Regulations/Crab'
+	}
+];
+
+/** News feeds read for their fishing, farm and market stories. */
+const FISHING_FEEDS = [
+	{
+		url: 'https://www.ptreyeslight.com/feed/',
+		source: 'Point Reyes Light',
+		category: 'outdoors',
+		keywords: [
+			'fish',
+			'fishing',
+			'salmon',
+			'crab',
+			'oyster',
+			'dungeness',
+			'halibut',
+			'rockfish',
+			'herring',
+			'squid',
+			'mackerel',
+			'mussels',
+			'clam',
+			'abalone',
+			'striped bass',
+			'sturgeon',
+			'steelhead',
+			'trout',
+			'albacore'
+		],
+		topics: ['fishing', 'west-marin']
+	},
+	{
+		url: 'https://www.marinij.com/feed/',
+		source: 'Marin Independent Journal',
+		category: 'outdoors',
+		keywords: [
+			'fishing',
+			'salmon',
+			'crab',
+			'dungeness',
+			'oyster',
+			'halibut',
+			'fish stock',
+			'trawl',
+			'commercial fishing',
+			'shellfish',
+			'aquaculture'
+		],
+		topics: ['fishing', 'local-news']
+	},
+	{
+		url: 'https://marinmagazine.com/feed/',
+		source: 'Marin Magazine',
+		category: 'farm',
+		keywords: [
+			'farmers market',
+			'market',
+			'cheese',
+			'creamery',
+			'produce',
+			'wine',
+			'beer',
+			'brewery'
+		],
+		topics: ['farmers-market', 'food-drink']
 	}
 ];
 
@@ -48,90 +115,5 @@ export async function scrapeFishingPages(now: number): Promise<NewsItem[]> {
 }
 
 export async function scrapeFishingFeeds(now: number): Promise<NewsItem[]> {
-	const items: NewsItem[] = [];
-
-	// Point Reyes Light fishing articles
-	items.push(
-		...(await parseFilteredFeedCategory(
-			{
-				url: 'https://www.ptreyeslight.com/feed/',
-				source: 'Point Reyes Light',
-				category: 'outdoors',
-				keywords: [
-					'fish',
-					'fishing',
-					'salmon',
-					'crab',
-					'oyster',
-					'dungeness',
-					'halibut',
-					'rockfish',
-					'herring',
-					'squid',
-					'mackerel',
-					'mussels',
-					'clam',
-					'abalone',
-					'striped bass',
-					'sturgeon',
-					'steelhead',
-					'trout',
-					'albacore'
-				],
-				topics: ['fishing', 'west-marin']
-			},
-			now
-		))
-	);
-
-	// Marin IJ fishing articles
-	items.push(
-		...(await parseFilteredFeedCategory(
-			{
-				url: 'https://www.marinij.com/feed/',
-				source: 'Marin Independent Journal',
-				category: 'outdoors',
-				keywords: [
-					'fishing',
-					'salmon',
-					'crab',
-					'dungeness',
-					'oyster',
-					'halibut',
-					'fish stock',
-					'trawl',
-					'commercial fishing',
-					'shellfish',
-					'aquaculture'
-				],
-				topics: ['fishing', 'local-news']
-			},
-			now
-		))
-	);
-
-	// Marin Magazine farm/market articles
-	items.push(
-		...(await parseFilteredFeedCategory(
-			{
-				url: 'https://marinmagazine.com/feed/',
-				source: 'Marin Magazine',
-				category: 'farm',
-				keywords: [
-					'farmers market',
-					'market',
-					'cheese',
-					'creamery',
-					'produce',
-					'wine',
-					'beer',
-					'brewery'
-				],
-				topics: ['farmers-market', 'food-drink']
-			},
-			now
-		))
-	);
-
-	return items;
+	return gatherSources(FISHING_FEEDS, (feed) => parseFilteredFeedCategory(feed, now));
 }
