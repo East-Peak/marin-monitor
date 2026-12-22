@@ -4,6 +4,34 @@ All notable changes to Marin Monitor are documented here.
 
 ---
 
+## 2026-12-22
+
+### Fixed — Towns inside fire zones can be clicked; Cost pages never outlive an offer
+
+- **A town inside a fire-zone circle can be clicked on the desktop map** (Woodacre, Fairfax and others did nothing before). A bare zone still opens its own details.
+- **One click selects a town once.** Where a town's label overlaps its circle, a click could select the town and clear it again.
+- **Cost pages judge an offer and set their cache life at one instant**, and a household page is cached no longer than the households it is ranked against.
+
+## 2026-12-21
+
+### Fixed — A failed fetch never replaces good data
+
+- **A sync job that cannot read its sources, or its own history, now writes nothing and reports the failure.** Before, some jobs replaced good data with an empty snapshot.
+- One failing venue calendar or feed no longer discards the others in its group.
+- Removed the unused `/api/cron/sync-wine-index`; the weekly script does that work.
+
+### Fixed — Dates on Marin's clock
+
+- **Offers end at midnight in Marin**, not 4 PM, and the minimum wage comparison goes stale when its year ends.
+- **Dates printed without a year take the nearest one**: "Dec 28" read on January 2 is last week.
+- Pacifics games, endurance races and police dates are read as Pacific times. Fairfax's police log was eight hours off.
+- **No made-up times.** A report with no time of its own is listed as undated, after everything dated, instead of "just now".
+
+### Fixed — Camera links open without a map
+
+- **`/map?cam=<id>` opens the camera even where the map cannot draw** (no WebGL2, or the basemap fails to load).
+- 311 photos are fetched only from SeeClickFix's own storage and stored only if they are images.
+
 ## 2026-12-19
 
 ### Changed — Cost sheets: Vital Proteins collagen cites the shelf price
