@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { track } from '$lib/analytics';
 	import { describePresentation, type SectionPresentation } from '$lib/dashboard/source-status';
 	import DetailDialog from './DetailDialog.svelte';
 	import SourceList from './SourceList.svelte';
@@ -11,6 +12,7 @@
 	let { status, now, title }: { status: SectionPresentation; now: number; title: string } =
 		$props();
 	const text = $derived(describePresentation(status, now));
+	$effect(() => track('data_error_shown', { panel: title, state: status.state }));
 	let open = $state(false);
 	let button = $state<HTMLButtonElement | null>(null);
 	const titleId = $derived(`v2-coverage-${title.replace(/\W+/g, '-').toLowerCase()}`);
@@ -26,7 +28,10 @@
 				class="v2-coverage-button hit-44"
 				data-coverage-details
 				aria-haspopup="dialog"
-				onclick={() => (open = true)}>Coverage details</button
+				onclick={() => {
+					track('detail_opened', { kind: 'coverage' });
+					open = true;
+				}}>Coverage details</button
 			>
 		{/if}
 	</p>

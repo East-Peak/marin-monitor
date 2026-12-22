@@ -65,9 +65,10 @@ jobs:
         run: npx playwright test --project=map-draws --retries=1
 
       # The @phone specs on both phone projects, the JS budget among them. No timings are
-      # asserted here (phone-speed is measurement-only and skips without PHONE_PERF).
-      - name: Phone specs
-        run: npx playwright test --project=phone-webkit --project=phone-chromium
+      # asserted here (phone-speed is measurement-only and skips without PHONE_PERF). Analytics
+      # has its own server and a fake key; nothing it does leaves the runner.
+      - name: Phone and analytics specs
+        run: npx playwright test --project=phone-webkit --project=phone-chromium --project=analytics
 
       - name: Keep the report
         if: ${{ !cancelled() }}

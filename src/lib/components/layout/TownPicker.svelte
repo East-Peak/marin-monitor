@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { track } from '$lib/analytics';
 	import { townFilter, selectedTownObj } from '$lib/stores/town-filter';
 	import { MARIN_TOWNS, MARIN_REGIONS } from '$lib/config/towns';
 	import type { MarinRegion } from '$lib/types';
@@ -41,6 +42,7 @@
 	const displayName = $derived(shownTown?.name ?? 'All of Marin');
 
 	function selectTown(slug: string | null) {
+		if (slug !== $townFilter) track('town_selected', { town: slug ?? 'all', via: 'picker' });
 		townFilter.select(slug);
 		open = false;
 		search = '';

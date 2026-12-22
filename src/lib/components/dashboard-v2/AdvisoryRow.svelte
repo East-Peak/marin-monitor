@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { track } from '$lib/analytics';
 	import type { Readable } from 'svelte/store';
 	import { formatAsOf } from '$lib/dashboard/pacific-time';
 	import {
@@ -17,6 +18,10 @@
 	}: { feed: Readable<AdvisoryFeedState>; now: Readable<number>; desktop?: boolean } = $props();
 	// Re-evaluated on every clock tick: an expired advisory leaves without a refetch (§13.1).
 	const row = $derived(advisoryRow($feed, $now));
+	$effect(() => {
+		if (row.kind === 'unavailable')
+			track('data_error_shown', { panel: 'Advisories', state: 'unavailable' });
+	});
 	/** Desktop (MAPX1): the advisory whose NWS text is open, by id; it closes if the advisory ends. */
 	let openId = $state<string | null>(null);
 	/** The chip that opened it, which gets focus back (WebKit doesn't focus a tapped button). */
@@ -55,6 +60,7 @@
 						data-text-role="label"
 						aria-haspopup="dialog"
 						onclick={(e) => {
+							track('detail_opened', { kind: 'advisory' });
 							openId = a.id;
 							chip = e.currentTarget;
 						}}

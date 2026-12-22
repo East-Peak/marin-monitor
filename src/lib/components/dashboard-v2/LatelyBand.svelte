@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { track } from '$lib/analytics';
 	import { LATELY_LINK, type LatelyView } from '$lib/dashboard/lately';
 	import { sectionPrefs } from '$lib/stores/section-prefs';
 	import CardSource from './CardSource.svelte';
@@ -45,8 +46,10 @@
 			data-text-role="label"
 			aria-expanded={open}
 			aria-controls="lately-pieces"
-			onclick={() => sectionPrefs.setMore('lately', !open)}
-			>{open ? 'Show fewer' : `Show ${rest} more`}</button
+			onclick={() => {
+				track('section_toggled', { section: 'lately', open: !open });
+				sectionPrefs.setMore('lately', !open);
+			}}>{open ? 'Show fewer' : `Show ${rest} more`}</button
 		>
 	{/if}
 </section>

@@ -31,6 +31,9 @@ const PHONE = /@phone/;
 const PHONE_PORT = 4176;
 /** The quick check that every map draws, against the phone server's seeded data. */
 const MAP_DRAWS_SPEC = /map-draws\.spec\.ts/;
+/** Analytics' own server: the only one with a (fake) PostHog key; the spec intercepts `/ingest`. */
+const ANALYTICS_SPEC = /analytics\.spec\.ts/;
+const ANALYTICS_PORT = 4177;
 export const PHONE_NEWS = 'tests/e2e/fixtures/.phone-news.json';
 const PHONE_ALERTS = 'tests/e2e/fixtures/.phone-alerts.json';
 
@@ -49,7 +52,7 @@ export default defineConfig({
 		{
 			name: 'chromium',
 			use: { ...devices['Desktop Chrome'] },
-			testIgnore: [SSR_SPEC, LIFESTYLE_SPEC, MAP_DRAWS_SPEC],
+			testIgnore: [SSR_SPEC, LIFESTYLE_SPEC, MAP_DRAWS_SPEC, ANALYTICS_SPEC],
 			grepInvert: PHONE
 		},
 		{
@@ -63,6 +66,11 @@ export default defineConfig({
 			use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${SSR_PORT}` },
 			testMatch: SSR_SPEC,
 			grepInvert: PHONE
+		},
+		{
+			name: 'analytics',
+			use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${ANALYTICS_PORT}` },
+			testMatch: ANALYTICS_SPEC
 		},
 		{
 			name: 'map-draws',
@@ -121,6 +129,19 @@ export default defineConfig({
 				...LIFESTYLE_ENV,
 				NEWS_SNAPSHOT_FIXTURE: PHONE_NEWS,
 				NWS_ALERTS_FIXTURE: PHONE_ALERTS
+			},
+			reuseExistingServer: false
+		},
+		{
+			command: `npx vite preview --port ${ANALYTICS_PORT} --strictPort`,
+			url: `http://localhost:${ANALYTICS_PORT}`,
+			env: {
+				...LIFESTYLE_ENV,
+				E2E_SERVER_NOW: LIFESTYLE_NOW,
+				NODE_OPTIONS: '--import ./tests/e2e/fixtures/server-clock.mjs',
+				NEWS_SNAPSHOT_FIXTURE: 'tests/e2e/fixtures/news-snapshot-producer.json',
+				NWS_ALERTS_FIXTURE: 'tests/e2e/fixtures/nws-alerts-none.json',
+				PUBLIC_POSTHOG_KEY: 'phc_e2e'
 			},
 			reuseExistingServer: false
 		}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { track } from '$lib/analytics';
 	import type { BriefCard, BriefState } from '$lib/dashboard/brief-store';
 	import {
 		stationColumns,
@@ -63,6 +64,10 @@
 	const tidesState = $derived<SourceEntryState>(
 		brief.tides.value !== null && tide === null ? 'unavailable' : stateOf(brief.tides)
 	);
+	$effect(() => {
+		track('data_error_shown', { panel: 'Weather', state: observedState });
+		track('data_error_shown', { panel: 'Tide', state: tidesState });
+	});
 	let tideW = $state(0);
 	/** One station only: right after a town switch the two reads can name different ones (Codex #1). */
 	const sameStation = $derived(brief.tideHourly.scope === brief.tides.scope);

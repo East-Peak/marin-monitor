@@ -4,6 +4,14 @@ All notable changes to Marin Monitor are documented here.
 
 ---
 
+## 2026-12-22
+
+### Added — Anonymous usage counts (PostHog), off until a key is set
+
+- **Page views and a short list of deliberate actions** (town picked, map item or layer, camera, section, outbound link, Cost household and line, settings), plus which panels a visitor saw failing. Sent by a small sender of our own (`src/lib/analytics/`, no PostHog library) through `/ingest`, a `vercel.json` rewrite. Set `PUBLIC_POSTHOG_KEY` to turn it on. Vercel Web Analytics is unchanged.
+- **What never goes:** location, coordinates, headlines, report text, typed text, query strings. Properties are closed lists in `events.ts`. No cookies or person profiles; a random ID and a visit ID in the browser's storage, and PostHog is asked to derive no city. Paths that are not one of our pages are sent as `/[other]`. Do Not Track and Global Privacy Control send nothing and store nothing.
+- **Testing:** open any page with `?analytics_test=1` to tag this browser's events `test` (`=0` clears it). Automated browsers send nothing unless tagged. `/tv` sends its page view only.
+
 ## 2026-12-19
 
 ### Changed — Cost sheets: Vital Proteins collagen cites the shelf price
