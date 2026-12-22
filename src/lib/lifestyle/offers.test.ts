@@ -7,6 +7,7 @@ import {
 	type LiveRead,
 	type LiveReads
 } from './model';
+import { priceAnchors } from './anchors';
 import { offerCacheControl, withOfferEnds } from './offers';
 import { priceSheet } from './price';
 import { SHEETS } from './sheets';
@@ -116,11 +117,11 @@ describe('an offer past its end, between runs (Codex R2 P1)', () => {
 });
 
 describe('a cached page never outlives an offer (Codex)', () => {
-	const stored = priceSheet(ross, reads, RUN);
+	const index = { budgets: [priceSheet(ross, reads, RUN)], anchors: [] };
 
 	it('caches as asked when no offer ends inside the window', () => {
 		const early = new Date('2026-10-27T00:00:00.000Z');
-		expect(offerCacheControl([stored], early, 600, 3600)).toBe(
+		expect(offerCacheControl(index, early, 600, 3600)).toBe(
 			'public, s-maxage=600, stale-while-revalidate=3600'
 		);
 	});
@@ -128,11 +129,20 @@ describe('a cached page never outlives an offer (Codex)', () => {
 	it('caps freshness and staleness at the offer’s end', () => {
 		// The offer ends at midnight in Marin, 2026-11-03T08:00Z: 1,200 s after this.
 		const near = new Date('2026-11-03T07:40:00.000Z');
-		expect(offerCacheControl([stored], near, 600, 3600)).toBe(
+		expect(offerCacheControl(index, near, 600, 3600)).toBe(
 			'public, s-maxage=600, stale-while-revalidate=600'
 		);
 		const nearer = new Date('2026-11-03T07:55:00.000Z');
-		expect(offerCacheControl([stored], nearer, 600, 3600)).toBe(
+		expect(offerCacheControl(index, nearer, 600, 3600)).toBe(
+			'public, s-maxage=300, stale-while-revalidate=0'
+		);
+	});
+
+	it('caps them at a comparison’s end too, with no offer in the budgets', () => {
+		const anchors = priceAnchors(RUN);
+		// The minimum wage is cited to December 31: midnight in Marin is 2027-01-01T08:00Z.
+		const near = new Date('2027-01-01T07:55:00.000Z');
+		expect(offerCacheControl({ budgets: [], anchors }, near, 3600, 7200)).toBe(
 			'public, s-maxage=300, stale-while-revalidate=0'
 		);
 	});

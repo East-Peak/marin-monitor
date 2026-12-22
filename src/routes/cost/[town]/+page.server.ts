@@ -33,9 +33,10 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	const budget = snapshot?.budgets.find((b) => b.town === sheet.id) ?? null;
 	// A failed read is never edge-cached as the household's page.
 	setHeaders({
-		'Cache-Control': budget
-			? offerCacheControl([budget], new Date(), 600, 3600)
-			: 'private, no-store'
+		'Cache-Control':
+			snapshot && budget
+				? offerCacheControl({ budgets: [budget], anchors: snapshot.anchors }, new Date(), 600, 3600)
+				: 'private, no-store'
 	});
 	return {
 		town: sheet.town,

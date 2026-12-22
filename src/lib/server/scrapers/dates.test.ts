@@ -78,8 +78,8 @@ describe('a date with no year takes the nearest one', () => {
 		});
 		const items = await scrapeMarinRowingCalendar(JAN_2);
 		expect(items.map((i) => [i.title, i.pubDate])).toEqual([
-			['Winter Break Row', '2026-12-28T16:00:00.000Z'],
-			['Annual Ergathon', '2027-02-06T16:00:00.000Z']
+			['Winter Break Row', '2026-12-28T20:00:00.000Z'],
+			['Annual Ergathon', '2027-02-06T20:00:00.000Z']
 		]);
 	});
 });

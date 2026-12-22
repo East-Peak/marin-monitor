@@ -36,8 +36,8 @@ export const load: PageServerLoad = async ({ setHeaders }) => {
 	// A failed or partial read is never edge-cached as the comparison.
 	setHeaders({
 		'Cache-Control':
-			budgets.length === SHEETS.length
-				? offerCacheControl(budgets, new Date(), 600, 3600)
+			snapshot && budgets.length === SHEETS.length
+				? offerCacheControl({ budgets, anchors: snapshot.anchors }, new Date(), 600, 3600)
 				: 'private, no-store'
 	});
 	const highlights = read && highlightsOn(env) ? lifestyleHighlights(read, SHEETS) : null;

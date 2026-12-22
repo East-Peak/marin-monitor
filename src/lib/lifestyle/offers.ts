@@ -164,26 +164,25 @@ export function withOfferEnds(
 }
 
 /**
- * Cache-Control for a response built from these budgets: never fresh, or
- * served stale, past the first offer still running in them, so a cached page
- * cannot show a lease after its offer ends (Codex).
+ * Cache-Control for a response built from the index: never fresh, or served
+ * stale, past the first end still ahead in its budgets or comparisons, so a
+ * cached page cannot show a lease after its offer ends (Codex).
  */
 export function offerCacheControl(
-	budgets: readonly PricedBudget[],
+	index: { readonly budgets: readonly PricedBudget[]; readonly anchors: readonly Anchor[] },
 	now: Date,
 	sMaxAge: number,
 	staleWhileRevalidate: number
 ): string {
-	const ends = budgets.flatMap((b) =>
-		b.lines.flatMap((l) =>
-			l.inputs.flatMap((i) =>
-				(i.class === 'live' || i.class === 'cited') &&
-				i.availability !== 'unavailable' &&
-				i.validUntil &&
-				!offerEnded(i.validUntil, now)
-					? [pacificDayEnd(i.validUntil)]
-					: []
-			)
+	const priced = [...index.budgets.flatMap((b) => b.lines), ...index.anchors];
+	const ends = priced.flatMap((p) =>
+		p.inputs.flatMap((i) =>
+			(i.class === 'live' || i.class === 'cited') &&
+			i.availability !== 'unavailable' &&
+			i.validUntil &&
+			!offerEnded(i.validUntil, now)
+				? [pacificDayEnd(i.validUntil)]
+				: []
 		)
 	);
 	const left = ends.length

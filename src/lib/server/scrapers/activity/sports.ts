@@ -186,12 +186,12 @@ export async function scrapePacificsSchedule(now: number): Promise<NewsItem[]> {
 	);
 }
 
-/** A calendar date (a range's first day), held at 8 AM; the calendar rarely prints the year. */
+/** A calendar date (a range's first day); the calendar rarely prints the year. */
 function rowingDate(text: string, now: number): Date | null {
 	const date = printedDate(text);
 	if (!date) return null;
 	const year = date.year ?? inferLikelyCalendarYear(text, now);
-	return pacificAt(year, date.month, date.day, '08:00');
+	return pacificAt(year, date.month, date.day);
 }
 
 export async function scrapeMarinRowingCalendar(now: number): Promise<NewsItem[]> {
