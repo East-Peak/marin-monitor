@@ -166,6 +166,8 @@ export interface LifestyleRead {
 	readonly current: LifestyleSnapshot;
 	/** Null when it can't be read: never an empty history, which would say "no history". */
 	readonly history: readonly HistoryEntry[] | null;
+	/** When its offers and comparisons were judged: a response's cache life is counted from here. */
+	readonly readAt: Date;
 }
 
 /**
@@ -176,11 +178,13 @@ export interface LifestyleRead {
 export async function readLifestyleDoc(
 	api: BlobApi,
 	signal: AbortSignal,
-	now = new Date()
+	now?: Date
 ): Promise<LifestyleRead | null> {
 	try {
 		const stored = await api.read(LIFESTYLE_KEY, signal);
 		if (!stored) return null;
+		// After the read: an offer that ended while it was in flight has ended.
+		const readAt = now ?? new Date();
 		const doc = JSON.parse(stored.text) as unknown;
 		const current = isObject(doc) ? doc.current : null;
 		if (!isObject(current) || current.schema !== 1 || !isStr(current.computedAt)) return null;
@@ -190,14 +194,15 @@ export async function readLifestyleDoc(
 			Array.isArray(current.anchors) && current.anchors.every(isAnchor) ? current.anchors : [];
 		const history = isObject(doc) && Array.isArray(doc.history) ? doc.history : null;
 		// An offer that ended since the run reads unavailable now, not at the next run.
-		const budgets = withOfferEnds(current.budgets as PricedBudget[], SHEETS, now);
+		const budgets = withOfferEnds(current.budgets as PricedBudget[], SHEETS, readAt);
 		return {
 			current: {
 				...current,
-				anchors: withAnchorEnds(anchors, now),
+				anchors: withAnchorEnds(anchors, readAt),
 				budgets
 			} as unknown as LifestyleSnapshot,
-			history: history?.every(isHistoryEntry) ? history : null
+			history: history?.every(isHistoryEntry) ? history : null,
+			readAt
 		};
 	} catch {
 		return null;

@@ -35,7 +35,7 @@ export const GET: RequestHandler = async () => {
 	return new Response(JSON.stringify(lifestyleCard(read.current, SHEETS, highlights)), {
 		headers: {
 			'Content-Type': 'application/json',
-			'Cache-Control': offerCacheControl(read.current, new Date(), 3600, 7200)
+			'Cache-Control': offerCacheControl(read.current, read.readAt, 3600, 7200)
 		}
 	});
 };

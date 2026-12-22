@@ -251,6 +251,8 @@ const CAMERA_WEDGE_LAYER = 'camera-wedges-fill';
 const AREA_LAYERS = ['story-places-halo', 'story-places-label'];
 /** The big, low-priority targets: a click on anything else under them is that thing's. */
 const UNDERLAYS = [CAMERA_WEDGE_LAYER, ...AREA_LAYERS];
+/** Wide too, but it yields only to a town circle: several towns sit wholly inside one. */
+const FIRE_ZONE_LAYER = 'fire-zones-layer';
 
 /**
  * The fire cameras (MAPX4). A pin opens its camera. A wedge covers kilometres of map, so it is
@@ -269,6 +271,15 @@ export function bindCameraClick(map: MapLibreMap, onCamera: (id: string, name: s
 		if (clickHitsInspectionTarget(map, e, [CAMERA_WEDGE_LAYER])) return;
 		if (hitsVisible(map, e, TOWN_CLICK_LAYERS)) return;
 		open(e);
+	});
+}
+
+/** A fire zone's inspector. A town circle inside the zone is the town's, never both. */
+export function bindFireZoneClick(map: MapLibreMap, onZone: (e: MapLayerMouseEvent) => void) {
+	map.on('click', FIRE_ZONE_LAYER, (e: MapLayerMouseEvent) => {
+		if (clickHitsVisibleStravaFeature(map, e)) return;
+		if (hitsVisible(map, e, TOWN_CLICK_LAYERS)) return;
+		onZone(e);
 	});
 }
 
@@ -302,10 +313,11 @@ export function bindStoryPlaceClick(map: MapLibreMap, onStory: (id: string) => v
  * so inspecting a pin, station or incident never changes the global town.
  */
 export function bindTownSelectionClick(map: MapLibreMap, onTownClick: (townSlug: string) => void) {
-	bindLayerGroupClick(map, [...TOWN_CLICK_LAYERS], (e: MapLayerMouseEvent) => {
-		// A wedge or an area halo yields to towns, so it can't block one either.
-		if (clickHitsVisibleStravaFeature(map, e) || clickHitsInspectionTarget(map, e, UNDERLAYS))
-			return;
+	// One listener for both layers: a label over its circle is one click, and a second would clear it.
+	map.on('click', [...TOWN_CLICK_LAYERS], (e: MapLayerMouseEvent) => {
+		// A wedge, an area halo or a fire zone yields to towns, so it can't block one either.
+		if (clickHitsVisibleStravaFeature(map, e)) return;
+		if (clickHitsInspectionTarget(map, e, [...UNDERLAYS, FIRE_ZONE_LAYER])) return;
 		const slug = e.features?.[0]?.properties?.slug;
 		if (slug) onTownClick(String(slug));
 	});

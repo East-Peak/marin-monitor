@@ -9,11 +9,13 @@
 	"include": ["files", "dependencies", "unlisted", "unresolved"],
 	// Residential syncs run from launchd through scripts/sync-runner.sh, which
 	// knip can't read (2026-09-29). Declared as entries so their imports are traced.
-	// The phone server's news seed runs from its webServer command (MOBILE1), also unseen.
+	// The phone server's news seed runs from its webServer command (MOBILE1), also unseen, as is
+	// the seeded Lifestyle server's clock, preloaded through NODE_OPTIONS.
 	"entry": [
 		"scripts/sync-*.mjs",
 		"scripts/ensure-playwright-browser.mjs", // run by sync-runner.sh before Playwright syncs
-		"tests/e2e/fixtures/phone-news.mjs"
+		"tests/e2e/fixtures/phone-news.mjs",
+		"tests/e2e/fixtures/server-clock.mjs"
 	],
 	"ignore": [
 		// Confirmed FALSE POSITIVES — kept permanently (Codex-verified, see the

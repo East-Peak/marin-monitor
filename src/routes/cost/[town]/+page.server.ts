@@ -31,11 +31,18 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	const read = api ? await readLifestyleDoc(api, AbortSignal.timeout(READ_MS)) : null;
 	const snapshot = read?.current ?? null;
 	const budget = snapshot?.budgets.find((b) => b.town === sheet.id) ?? null;
-	// A failed read is never edge-cached as the household's page.
+	const compared = highlightsOn(env);
+	// A failed read is never edge-cached as the household's page. Highlights rank every
+	// household, so the page then lasts no longer than the first end in any of them.
 	setHeaders({
 		'Cache-Control':
-			snapshot && budget
-				? offerCacheControl({ budgets: [budget], anchors: snapshot.anchors }, new Date(), 600, 3600)
+			read && budget
+				? offerCacheControl(
+						{ budgets: compared ? read.current.budgets : [budget], anchors: read.current.anchors },
+						read.readAt,
+						600,
+						3600
+					)
 				: 'private, no-store'
 	});
 	return {
@@ -43,9 +50,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 		page: budget ? householdPage(budget, sheet) : null,
 		// Null while the highlights' own flag is off.
 		highlights:
-			read && budget && highlightsOn(env)
-				? (lifestyleHighlights(read, SHEETS)[sheet.id] ?? [])
-				: null,
+			read && budget && compared ? (lifestyleHighlights(read, SHEETS)[sheet.id] ?? []) : null,
 		computedAt: snapshot?.computedAt ?? null,
 		stale: snapshotStale(snapshot, MAX_AGE_MS),
 		towns: SHEETS.map((s) => ({ slug: townSlug(s.town), town: s.town }))
