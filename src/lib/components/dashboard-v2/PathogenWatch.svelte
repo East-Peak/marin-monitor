@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { WASTEWATER_LEVELS, type WastewaterRead } from '$lib/api/marin/wastewater';
+	import {
+		RARE_IDS,
+		WASTEWATER_LEVELS,
+		type RareRead,
+		type WastewaterRead
+	} from '$lib/api/marin/wastewater';
 	import type { Measured } from '$lib/dashboard/measured';
 	import {
 		newestWeek,
@@ -12,11 +17,24 @@
 	import CardSource from './CardSource.svelte';
 	import ChartReadout from './ChartReadout.svelte';
 
-	let { measured, now }: { measured: Measured<WastewaterRead>; now: number } = $props();
+	let {
+		measured,
+		rare,
+		now
+	}: { measured: Measured<WastewaterRead>; rare: Measured<RareRead>; now: number } = $props();
 
 	const weeks = $derived(measured.kind === 'value' ? measured.value.weeks : []);
 	const rows = $derived(pathogenRows(weeks, now));
-	const rare = $derived(rareResults(measured.kind === 'value' ? measured.value.rare : [], now));
+	const results = $derived(
+		rareResults(
+			rare.kind === 'value'
+				? rare.value.tests
+				: rare.kind === 'loading'
+					? []
+					: RARE_IDS.map((id) => ({ id, samples: null })),
+			now
+		)
+	);
 	const newest = $derived(newestWeek(weeks));
 
 	const step = (level: PlantLevel['level']) => (level ? WASTEWATER_LEVELS.indexOf(level) + 1 : 0);
@@ -30,16 +48,16 @@
 		{/if}
 	</div>
 
-	{#if rare.found.length}
+	{#if results.found.length}
 		<div class="rare">
-			{#each rare.found as hit (hit.id)}
+			{#each results.found as hit (hit.id)}
 				<p class="hit" data-rare={hit.id} data-text-role="body">
 					{hit.label} found in
 					<span class="meta">{hit.plants.map((p) => p.text).join(' · ')}</span>
 				</p>
 			{/each}
 			<p class="meta" data-text-role="meta">
-				Found means traces in sewage, not a confirmed case.{#if rare.found.some((h) => h.id === 'h5')}
+				Found means traces in sewage, not a confirmed case.{#if results.found.some((h) => h.id === 'h5')}
 					{' '}Bird flu can also come from animals or milk.{/if}
 			</p>
 		</div>
@@ -90,7 +108,7 @@
 			{/each}
 		</p>
 		<div class="notes meta" data-text-role="meta">
-			{#if rare.quiet.length}<p data-rare-quiet>{rare.quiet.join(' ')}</p>{/if}
+			{#if results.quiet.length}<p data-rare-quiet>{results.quiet.join(' ')}</p>{/if}
 			<p>
 				High is against each plant's own quiet periods. It isn't a count of sick people.
 				<span class="says"

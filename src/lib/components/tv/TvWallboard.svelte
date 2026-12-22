@@ -52,7 +52,12 @@
 	import { fetchHousingDataWithStatus } from '$lib/api/marin/housing';
 	import { readTrailWeatherOrThrow, type TrailWeather } from '$lib/api/marin/trail-weather';
 	import { trailDirt } from '$lib/dashboard/trail-dirt';
-	import { readRareTests, type PlantId, type RareTest } from '$lib/api/marin/wastewater';
+	import {
+		readRareTestsOrThrow,
+		RARE_IDS,
+		type PlantId,
+		type RareTest
+	} from '$lib/api/marin/wastewater';
 	import { rareResults } from '$lib/dashboard/pathogens';
 	import { tvIndexData } from '$lib/stores/tv';
 	import type { NewsItem, AirQualityData, TidePrediction } from '$lib/types';
@@ -655,7 +660,7 @@
 				fetchTidePredictions(),
 				fetchStreamGauges(),
 				readTrailWeatherOrThrow(),
-				readRareTests()
+				readRareTestsOrThrow()
 			]);
 
 		if (aqiResult.status === 'fulfilled') aqiData = aqiResult.value;
@@ -673,7 +678,10 @@
 		if (trailResult.status === 'rejected')
 			errors.push(`trails: ${(trailResult.reason as Error)?.message ?? trailResult.reason}`);
 
-		const tests = rareResult.status === 'fulfilled' ? rareResult.value : [];
+		const tests =
+			rareResult.status === 'fulfilled'
+				? rareResult.value.tests
+				: RARE_IDS.map((id) => ({ id, samples: null }));
 		// An unread test keeps its last answer, which ages out on its own dates.
 		rareTests = tests.map((t) => (t.samples ? t : (rareTests.find((old) => old.id === t.id) ?? t)));
 		const unread = tests.filter((t) => !t.samples).map((t) => t.id);

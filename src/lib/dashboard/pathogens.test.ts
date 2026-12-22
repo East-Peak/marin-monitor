@@ -128,11 +128,6 @@ describe('rareResults', () => {
 		]);
 	});
 
-	it('a found clade outranks a clean one from the same sample', () => {
-		const mpox = [s('novato', '2026-12-14'), s('novato', '2026-12-14', true)];
-		expect(rareResults(tests({ mpox }), NOW).found[0].plants[0].text).toBe('Novato, Dec 14');
-	});
-
 	it('clears a hit after four weeks without another', () => {
 		const last = (date: string) =>
 			rareResults(tests({ h5: [s('novato', date, true), ...clean] }), NOW).found.length;

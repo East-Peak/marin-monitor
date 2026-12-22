@@ -48,7 +48,7 @@
 	import { fitnessStore } from '$lib/stores/fitness';
 	import type { MarineForecastRead } from '$lib/api/marin/marine';
 	import type { TrailWeather } from '$lib/api/marin/trail-weather';
-	import type { WastewaterRead } from '$lib/api/marin/wastewater';
+	import type { RareRead, WastewaterRead } from '$lib/api/marin/wastewater';
 	import type { FireRead } from '$lib/api/marin/calfire';
 	import type { AirQualityRead } from '$lib/api/marin/airnow';
 	import type { EarthquakeRead } from '$lib/api/marin/usgs';
@@ -146,6 +146,7 @@
 	const airQuality = controller?.airQuality ?? readable<AirQualityRead | null>(null);
 	const trails = controller?.trails ?? readable<TrailWeather | null>(null);
 	const wastewater = controller?.wastewater ?? readable<WastewaterRead | null>(null);
+	const rareTests = controller?.rareTests ?? readable<RareRead | null>(null);
 	const outcomes =
 		controller?.datasetOutcomes ?? readable<Readonly<Record<string, DatasetFetch>>>({});
 	/** Getting Around's one view per tick; closed, its header still reads transit (Decision 9). */
@@ -180,6 +181,7 @@
 			air: $airQuality,
 			trails: $trails,
 			wastewater: $wastewater,
+			rareTests: $rareTests,
 			outcomes: $outcomes,
 			now: $clock
 		})

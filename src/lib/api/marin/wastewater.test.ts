@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('./fetch-helpers', () => ({ fetchWithTimeout: vi.fn() }));
+vi.mock('./fetch-helpers', () => ({ fetchAndRead: vi.fn() }));
 
-import { fetchWithTimeout } from './fetch-helpers';
-import { readWastewaterOrThrow } from './wastewater';
+import { fetchAndRead } from './fetch-helpers';
+import { readRareTestsOrThrow, readWastewaterOrThrow } from './wastewater';
 
-const mockFetch = vi.mocked(fetchWithTimeout);
+const mockFetch = vi.mocked(fetchAndRead);
 const reply = (data: unknown, ok = true, status = 200) =>
 	({ ok, status, json: async () => data }) as Response;
 /** The weekly levels' answer; CDC's three yes/no datasets answer separately (`rare`). */
@@ -37,11 +37,12 @@ const sample = (over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
 	vi.clearAllMocks();
 	rare = { [MEASLES]: reply([]), [MPOX]: reply([]), [H5]: reply([]) };
-	mockFetch.mockImplementation(async (url) => {
+	// Read inside the deadline: a body that stalls must time out, not hang the TV's refresh.
+	mockFetch.mockImplementation(async (url, _options, read) => {
 		const id = Object.keys(rare).find((d) => String(url).includes(d));
 		const answer = id ? rare[id] : levels;
 		if (answer instanceof Error) throw answer;
-		return answer;
+		return read(answer);
 	});
 });
 
@@ -61,7 +62,7 @@ describe('readWastewaterOrThrow (CDC weekly levels)', () => {
 			row({ pathogen_target: 'RSV', week_end: '2026-12-05T00:00:00.000' })
 		]);
 		const read = await readWastewaterOrThrow({ now: () => 5 });
-		expect(read).toMatchObject({
+		expect(read).toEqual({
 			checkedAt: 5,
 			weeks: [
 				{ plant: 'novato', virus: 'covid', weekEnd: '2026-12-12', level: 'High' },
@@ -95,12 +96,13 @@ describe('readWastewaterOrThrow (CDC weekly levels)', () => {
 	});
 });
 
-describe('readWastewaterOrThrow (CDC yes/no tests)', () => {
+describe('readRareTestsOrThrow (CDC yes/no tests)', () => {
 	const NOW = Date.parse('2026-12-22T20:00:00Z');
-	const read = async () => (await readWastewaterOrThrow({ now: () => NOW })).rare;
+	const read = async () => (await readRareTestsOrThrow({ now: () => NOW })).tests;
+	const h5 = (over = {}) => sample({ pcr_target: 'fluav a h5', ...over });
+	const clade = (n: 'i' | 'ii', over = {}) => sample({ pcr_target: `hmpxv clade ${n}`, ...over });
 
 	it('asks each test for Marin samples from the last five weeks', async () => {
-		respond([row()]);
 		await read();
 		for (const dataset of [MEASLES, MPOX, H5])
 			expect(params(dataset).get('$where')).toBe(
@@ -109,9 +111,8 @@ describe('readWastewaterOrThrow (CDC yes/no tests)', () => {
 	});
 
 	it('keeps found and not found, by plant and day', async () => {
-		respond([row()]);
 		rare[MEASLES] = reply([sample(), sample({ site: '118', sample_collect_date: '2026-12-08' })]);
-		rare[H5] = reply([sample({ pcr_target: 'fluav a h5', pcr_target_detect: 'yes' })]);
+		rare[H5] = reply([h5({ pcr_target_detect: 'yes' })]);
 		expect(await read()).toEqual([
 			{
 				id: 'measles',
@@ -125,26 +126,42 @@ describe('readWastewaterOrThrow (CDC yes/no tests)', () => {
 		]);
 	});
 
-	it('reads both mpox clades, and drops other targets, plants, answers and dates', async () => {
-		respond([row()]);
+	it('mpox: either clade is a hit, but only both clear is a clear day', async () => {
 		rare[MPOX] = reply([
-			sample({ pcr_target: 'hmpxv clade i', pcr_target_detect: 'yes' }),
-			sample({ pcr_target: 'hmpxv clade ii' }),
-			sample({ pcr_target: 'nvo', pcr_target_detect: 'yes' }),
-			sample({ pcr_target: 'hmpxv clade i', site: '120' }),
-			sample({ pcr_target: 'hmpxv clade i', pcr_target_detect: 'inconclusive' }),
-			sample({ pcr_target: 'hmpxv clade i', sample_collect_date: '2026-02-30' })
+			clade('i', { sample_collect_date: '2026-12-14' }),
+			clade('ii', { sample_collect_date: '2026-12-14' }),
+			clade('i', { sample_collect_date: '2026-12-10', pcr_target_detect: 'yes' }),
+			clade('ii', { sample_collect_date: '2026-12-10' }),
+			clade('ii', { sample_collect_date: '2026-12-09' }),
+			clade('i', { sample_collect_date: '2026-12-08' }),
+			clade('ii', { sample_collect_date: '2026-12-08', site: '118' })
 		]);
-		expect((await read())[1].samples?.map((s) => s.found)).toEqual([true, false]);
+		expect((await read())[1].samples).toEqual([
+			{ plant: 'novato', date: '2026-12-14', found: false },
+			{ plant: 'novato', date: '2026-12-10', found: true }
+		]);
 	});
 
-	it('a failed test is unread, not clear, and hides neither the others nor the levels', async () => {
-		respond([row()]);
+	it('drops other targets, plants, answers and dates', async () => {
+		rare[H5] = reply([
+			h5(),
+			h5({ pcr_target: 'fluav', sample_collect_date: '2026-12-13' }),
+			h5({ site: '120', sample_collect_date: '2026-12-12' }),
+			h5({ pcr_target_detect: 'inconclusive', sample_collect_date: '2026-12-11' }),
+			h5({ sample_collect_date: '2026-02-30' })
+		]);
+		expect((await read())[2].samples).toHaveLength(1);
+	});
+
+	it('a failed test is unread, not clear, and hides no other', async () => {
 		rare[MEASLES] = new Error('timeout');
 		rare[MPOX] = reply([], false, 503);
-		rare[H5] = reply([sample({ pcr_target: 'fluav a h5', pcr_target_detect: 'yes' })]);
-		const all = await readWastewaterOrThrow({ now: () => NOW });
-		expect(all.weeks).toHaveLength(1);
-		expect(all.rare.map((t) => t.samples?.length ?? null)).toEqual([null, null, 1]);
+		rare[H5] = reply([h5({ pcr_target_detect: 'yes' })]);
+		expect((await read()).map((t) => t.samples?.length ?? null)).toEqual([null, null, 1]);
+	});
+
+	it('throws when no test answers, so the last results stay', async () => {
+		rare = { [MEASLES]: new Error('x'), [MPOX]: new Error('x'), [H5]: new Error('x') };
+		await expect(read()).rejects.toThrow('no answer');
 	});
 });
