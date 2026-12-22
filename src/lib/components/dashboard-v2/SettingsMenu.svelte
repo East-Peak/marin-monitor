@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { track } from '$lib/analytics';
 	import { settings, type ThemeMode } from '$lib/stores/settings';
 	import { sectionPrefs } from '$lib/stores/section-prefs';
 	import { LOCATION_PRESETS } from '$lib/config/locations';
@@ -47,6 +48,7 @@
 	}
 
 	function resetSections() {
+		track('settings_changed', { setting: 'sections_reset' });
 		sectionPrefs.reset();
 		onreset?.();
 		resetNotice = true;
@@ -81,7 +83,10 @@
 				<span>UI scale</span>
 				<select
 					value={$settings.uiScale}
-					onchange={(e) => settings.setUiScale(Number(e.currentTarget.value))}
+					onchange={(e) => {
+						track('settings_changed', { setting: 'ui_scale' });
+						settings.setUiScale(Number(e.currentTarget.value));
+					}}
 				>
 					{#each scaleOptions as scale (scale)}
 						<option value={scale}>{scale}%</option>
@@ -93,7 +98,10 @@
 				<span>Default location</span>
 				<select
 					value={$settings.locationId}
-					onchange={(e) => settings.setLocation(e.currentTarget.value)}
+					onchange={(e) => {
+						track('settings_changed', { setting: 'default_location' });
+						settings.setLocation(e.currentTarget.value);
+					}}
 				>
 					{#each LOCATION_PRESETS as loc (loc.id)}
 						<option value={loc.id}>{loc.name}</option>
@@ -110,7 +118,10 @@
 							name="v2-theme"
 							value={theme.mode}
 							checked={$settings.theme === theme.mode}
-							onchange={() => settings.setTheme(theme.mode)}
+							onchange={() => {
+								track('settings_changed', { setting: 'theme', theme: theme.mode });
+								settings.setTheme(theme.mode);
+							}}
 						/>
 						{theme.label}
 					</label>
@@ -121,7 +132,10 @@
 				<input
 					type="checkbox"
 					checked={!$settings.camerasHidden}
-					onchange={() => settings.toggleCamerasHidden()}
+					onchange={() => {
+						track('settings_changed', { setting: 'cameras' });
+						settings.toggleCamerasHidden();
+					}}
 				/>
 				Show cameras
 			</label>

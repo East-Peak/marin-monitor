@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { track } from '$lib/analytics';
 	import { onMount } from 'svelte';
 	import type { GettingAroundView } from '$lib/dashboard/getting-around';
 	import { gettingAroundParts } from '$lib/dashboard/getting-around-rows';
@@ -22,6 +23,7 @@
 	});
 	let from = $state<HTMLElement | null>(null);
 	const open = (r: Row, el: HTMLElement) => {
+		track('detail_opened', { kind: 'getting_around' });
 		openId = r.id;
 		from = el;
 	};

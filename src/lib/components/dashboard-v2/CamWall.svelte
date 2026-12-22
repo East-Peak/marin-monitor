@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { track } from '$lib/analytics';
 	import { settings } from '$lib/stores/settings';
 	import type { CameraConfig } from '$lib/config/cameras';
 	import type { TileStatus } from '$lib/components/tv/camera-frame';
@@ -80,8 +81,13 @@
 	{#if $settings.camerasHidden}
 		<p class="wall-hidden" data-text-role="body">
 			Cameras are hidden.
-			<button type="button" data-text-role="control" onclick={() => settings.toggleCamerasHidden()}
-				>Show cameras</button
+			<button
+				type="button"
+				data-text-role="control"
+				onclick={() => {
+					track('settings_changed', { setting: 'cameras' });
+					settings.toggleCamerasHidden();
+				}}>Show cameras</button
 			>
 		</p>
 	{:else}

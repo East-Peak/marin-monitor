@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { track } from '$lib/analytics';
 	import type { Readable } from 'svelte/store';
 	import type { BriefCard, BriefState } from '$lib/dashboard/brief-store';
 	import type { CardItem } from '$lib/dashboard/getting-around';
@@ -52,6 +53,10 @@
 	const tideState = $derived<SourceEntryState>(
 		tides.value !== null && tide === null ? 'unavailable' : stateOf(tides, $now)
 	);
+	$effect(() => {
+		track('data_error_shown', { panel: 'Weather', state: observedState });
+		track('data_error_shown', { panel: 'Tide', state: tideState });
+	});
 </script>
 
 <section class="v2-brief" data-slot="brief" aria-label="Morning brief">

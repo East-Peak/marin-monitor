@@ -6,6 +6,7 @@
      layer. A pin never
      changes the global town; only an explicit town choice does. -->
 <script lang="ts">
+	import { track } from '$lib/analytics';
 	import { onMount, setContext, untrack } from 'svelte';
 	import {
 		MapContainer,
@@ -517,8 +518,17 @@
 		}
 	});
 
+	/** A person's click or tap on the map; restored and linked choices never come through here. */
+	function picked(id: string | null, via: 'map' | 'list') {
+		if (id) track('map_item_selected', { layer: id.slice(0, id.indexOf(':')), via });
+	}
+	function tookTown(slug: string | null) {
+		if (slug !== $townFilter) track('town_selected', { town: slug ?? 'all', via: 'map' });
+	}
+
 	function apply(outcome: MapClickOutcome) {
 		if (outcome.selectTown !== undefined) {
+			tookTown(outcome.selectTown);
 			mapStore.selectTown(outcome.selectTown);
 			townFilter.select(outcome.selectTown);
 		}
@@ -527,6 +537,7 @@
 		feature = null;
 	}
 	function onPinClick(itemId: string) {
+		picked(selectionId('news', itemId), 'map');
 		if (desktop || explore) return select(selectionId('news', itemId));
 		// A story at its headline's place opens with where the place came from (NEWSPIN2).
 		if (data.placed.has(itemId)) {
@@ -538,6 +549,7 @@
 		if (item) apply(pinClickOutcome(item));
 	}
 	function clearTown() {
+		tookTown(null);
 		mapStore.selectTown(null);
 		townFilter.clear();
 	}
@@ -549,6 +561,7 @@
 	}
 	function focusTown() {
 		if (!model?.townSlug) return;
+		tookTown(model.townSlug);
 		mapStore.selectTown(model.townSlug);
 		townFilter.select(model.townSlug);
 	}
@@ -557,7 +570,15 @@
 <svelte:window {onkeydown} />
 
 {#snippet layerPanel(rail: boolean)}
-	<LayerPanel {stories} layers={layerRows} ontoggle={toggleLayer} {rail}>
+	<LayerPanel
+		{stories}
+		layers={layerRows}
+		ontoggle={(id, on) => {
+			track('map_layer_toggled', { layer: id, on });
+			toggleLayer(id, on);
+		}}
+		{rail}
+	>
 		{#snippet extra()}
 			{#if desktop && !explore}
 				<a class="v2-map-explore" href={exploreLink} data-text-role="label">Explore ↗</a>
@@ -588,8 +609,9 @@
 				onFeatureClick={(f) => {
 					// A pin or wedge clicked: the selection takes over from the hover (CAMDESEL1).
 					hoveredId = null;
+					const id = clickSelection(f);
+					picked(id, 'map');
 					if (desktop || explore) {
-						const id = clickSelection(f);
 						if (id) select(id);
 						return;
 					}
@@ -670,7 +692,10 @@
 				sheet={explore && !desktop ? sheet : null}
 				onsheet={(next) => (sheet = next)}
 				ontoggle={() => (collapsed = !collapsed)}
-				onselect={select}
+				onselect={(id) => {
+					picked(id, 'list');
+					select(id);
+				}}
 				onhover={(id) => (hoveredId = id)}
 				onback={deselect}
 			/>

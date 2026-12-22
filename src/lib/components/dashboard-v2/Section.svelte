@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy, type Snippet } from 'svelte';
+	import { track } from '$lib/analytics';
 	import type { SectionId } from '$lib/dashboard/section-prefs';
 	import type { SectionPresentation } from '$lib/dashboard/source-status';
 	import { holdStill } from '$lib/dashboard/hold-still';
@@ -39,6 +40,7 @@
 	function toggle() {
 		release?.();
 		release = holdStill(header);
+		track('section_toggled', { section: id, open: !open });
 		ontoggle(id);
 	}
 	onDestroy(() => release?.());

@@ -22,3 +22,6 @@ globalThis.ResizeObserver ??= class {
 	unobserve() {}
 	disconnect() {}
 } as unknown as typeof ResizeObserver;
+
+// The runtime public env exists only in a served app; with no PostHog key, analytics is off.
+vi.mock('$env/dynamic/public', () => ({ env: {} }));

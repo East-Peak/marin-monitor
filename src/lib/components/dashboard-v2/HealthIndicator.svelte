@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { track } from '$lib/analytics';
 	import type { Readable } from 'svelte/store';
 	import type { HealthReportJson } from '$lib/api/marin/health-report';
 	import { failingReads, summarizeHealth } from '$lib/dashboard/health-summary';
@@ -40,7 +41,10 @@
 		class="v2-health-button hit-44"
 		data-text-role="label"
 		aria-haspopup="dialog"
-		onclick={() => (open = true)}
+		onclick={() => {
+			track('detail_opened', { kind: 'source_health' });
+			open = true;
+		}}
 	>
 		{summary.label}
 	</button>

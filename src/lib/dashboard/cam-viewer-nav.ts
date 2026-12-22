@@ -5,6 +5,7 @@
  */
 import { pushState, replaceState } from '$app/navigation';
 import { browser } from '$app/environment';
+import { track } from '$lib/analytics';
 import { page } from '$app/state';
 import { openOp, type HistoryOp, type ViewerState } from './cam-viewer-url';
 
@@ -23,5 +24,6 @@ export function currentUrl(): URL {
 
 /** A tile or the map's Enlarge opens the viewer at `id`. */
 export function openCamViewer(id: string, opts: { from: 'tile' | 'map'; seq?: string[] }): void {
+	track('camera_opened', { camera: id, from: opts.from });
 	applyHistory(openOp(currentUrl(), pageState(), id, opts));
 }
