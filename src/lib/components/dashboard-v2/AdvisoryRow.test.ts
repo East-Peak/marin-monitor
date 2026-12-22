@@ -15,6 +15,7 @@ const ADVISORY: Advisory = {
 	messageType: 'Alert',
 	sentAt: NOW - 60 * MIN,
 	effectiveAt: NOW - 60 * MIN,
+	onsetAt: null,
 	expiresAt: NOW + 2 * MIN,
 	endsAt: Date.parse('2026-10-02T00:00:00Z'),
 	references: [],
@@ -46,7 +47,25 @@ describe('AdvisoryRow', () => {
 	it('shows each current advisory with its scope and end time', () => {
 		const text = renderRow(feedState()).row()!.textContent!;
 		expect(text).toContain('Coastal Flood Advisory');
-		expect(text).toContain('North Bay interior valleys · until Oct 1, 5:00 PM');
+		expect(text).toContain('Bay shoreline · until Oct 1, 5:00 PM');
+	});
+	it('one that has not started says so, on the phone line, the chip and in its text', async () => {
+		const later = { ...ADVISORY, onsetAt: Date.parse('2026-09-30T19:00:00Z') };
+		const when = 'Bay shoreline · starts Sep 30, 12:00 PM · until Oct 1, 5:00 PM';
+		expect(renderRow(feedState({ advisories: [later] })).row()!.textContent).toContain(when);
+		render(AdvisoryRow, {
+			props: {
+				feed: writable(feedState({ advisories: [later] })),
+				now: writable(NOW),
+				desktop: true
+			}
+		});
+		const chip = screen.getByRole('button', { name: /Coastal Flood Advisory/ });
+		expect(chip.textContent).toContain(when);
+		await fireEvent.click(chip);
+		const text = screen.getByRole('dialog').textContent;
+		expect(text).toContain('starts Sep 30, 12:00 PM · until Oct 1, 5:00 PM');
+		expect(text).toContain('NWS zone: North Bay interior valleys');
 	});
 	it('drops an advisory when the clock passes its expiry, with no new data', async () => {
 		const { clock, row } = renderRow(feedState());
@@ -100,7 +119,7 @@ describe('AdvisoryRow on desktop (MAPX1): chips and the advisory reader', () => 
 		const chips = [...c.querySelectorAll('[data-slot="advisories"] button[data-advisory]')];
 		expect(chips.map((b) => b.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
 			'⚠ Beach Hazards Statement · North Bay coast · until Oct 1, 5:00 PM',
-			'⚠ Coastal Flood Advisory · North Bay interior valleys · until Oct 1, 5:00 PM'
+			'⚠ Coastal Flood Advisory · Bay shoreline · until Oct 1, 5:00 PM'
 		]);
 		expect(c.querySelector('[data-slot="advisories"]')!.classList).toContain('v2-adv-chips');
 	});

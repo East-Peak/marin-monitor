@@ -5,6 +5,8 @@
 	import {
 		advisoryRow,
 		advisoryScope,
+		advisoryWhen,
+		zoneNames,
 		type Advisory,
 		type AdvisoryFeedState
 	} from '$lib/weather/advisories';
@@ -36,7 +38,11 @@
 	function detailOf(a: Advisory): Detail {
 		return {
 			title: a.event,
-			meta: [advisoryScope(a.zones), `until ${formatAsOf(a.endsAt ?? a.expiresAt, $now)}`],
+			meta: [
+				advisoryScope(a),
+				advisoryWhen(a, $now),
+				`NWS zone${a.zones.length === 1 ? '' : 's'}: ${zoneNames(a.zones).join(', ')}`
+			],
 			paragraphs: [a.description, a.instruction].filter((p): p is string => p !== null),
 			empty: 'NWS gave no text for this advisory.',
 			source: NWS_OFFICE
@@ -63,11 +69,7 @@
 							track('detail_opened', { kind: 'advisory' });
 							openId = a.id;
 							chip = e.currentTarget;
-						}}
-						>⚠ {a.event} · {advisoryScope(a.zones)} · until {formatAsOf(
-							a.endsAt ?? a.expiresAt,
-							$now
-						)}</button
+						}}>⚠ {a.event} · {advisoryScope(a)} · {advisoryWhen(a, $now)}</button
 					>
 				</li>
 			{/each}
@@ -92,9 +94,7 @@
 			{#each row.advisories as a (a.id)}
 				<li data-severity={a.severity}>
 					<span class="v2-adv-event" data-text-role="label">{a.event}</span>
-					<span data-text-role="meta"
-						>{advisoryScope(a.zones)} · until {formatAsOf(a.endsAt ?? a.expiresAt, $now)}</span
-					>
+					<span data-text-role="meta">{advisoryScope(a)} · {advisoryWhen(a, $now)}</span>
 				</li>
 			{/each}
 		</ul>

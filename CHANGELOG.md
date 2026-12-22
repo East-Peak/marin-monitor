@@ -6,6 +6,12 @@ All notable changes to Marin Monitor are documented here.
 
 ## 2026-12-22
 
+### Fixed — Weather alerts say when they start, and which shore floods
+
+- **An alert issued for later says "starts …" before "until …"** on the phone, the desktop chips and in its details. A warning for tomorrow noon used to read as if it were in force.
+- **A coastal flood in the interior zone is labeled "Bay shoreline"**, the only part of it that floods from the sea; the details still name the NWS zone.
+- **An alert leaves when its hazard ends**, not only when its message expires. Equal alerts list the soonest first.
+
 ### Added — Trail dirt: a drying clock
 
 - **Outdoors & Conditions and the TV say whether trails are hero, muddy, firm or dusty, and until about when**, for two kinds of trail: quick to dry (sunny, gravelly) and slow to dry (shady, loamy), with six days either side of now. A little rain on dry ground is hero right away; a lot is mud that takes days to drain.

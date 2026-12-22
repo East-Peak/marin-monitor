@@ -9,6 +9,7 @@
  * says coverage is degraded. Never a silent "no advisories".
  */
 import { NWS_ALERT_ZONES } from '$lib/config/map';
+import { formatAsOf } from '$lib/dashboard/pacific-time';
 import { parseFeedDate } from '$lib/news/feed-date';
 
 export const MARIN_ALERT_ZONES: readonly string[] = NWS_ALERT_ZONES;
@@ -21,7 +22,8 @@ const FORECAST_ZONES = MARIN_ALERT_ZONES.filter((z) => !isCountyZone(z));
 const ZONE_LABELS: Record<string, string> = {
 	CAZ502: 'Marin Coastal Range',
 	CAZ505: 'North Bay coast',
-	CAZ506: 'North Bay interior valleys'
+	CAZ506: 'North Bay interior valleys',
+	CAC041: 'Marin County'
 };
 
 export type AdvisorySeverity = 'Extreme' | 'Severe' | 'Moderate' | 'Minor' | 'Unknown';
@@ -41,7 +43,10 @@ export interface Advisory {
 	severity: AdvisorySeverity;
 	messageType: 'Alert' | 'Update' | 'Cancel';
 	sentAt: number;
+	/** When the message took effect, which can be a day before the hazard does. */
 	effectiveAt: number;
+	/** When the hazard is expected to start (NWS `onset`), if stated. */
+	onsetAt: number | null;
 	/** When this message stops being valid (NWS `expires`). */
 	expiresAt: number;
 	/** When the hazard is expected to end (NWS `ends`), if stated. */
@@ -94,6 +99,9 @@ function classify(feature: unknown): Advisory | typeof EXCLUDED | typeof UNREADA
 	const hasEnd = p.ends !== null && p.ends !== undefined;
 	const endsAt = hasEnd ? instant(p.ends) : null;
 	if (hasEnd && endsAt === null) return UNREADABLE;
+	const hasOnset = p.onset !== null && p.onset !== undefined;
+	const onsetAt = hasOnset ? instant(p.onset) : null;
+	if (hasOnset && onsetAt === null) return UNREADABLE;
 	// Malformed lifecycle references could hide an update or cancellation: unreadable, never dropped.
 	if (p.references !== undefined && p.references !== null && !Array.isArray(p.references))
 		return UNREADABLE;
@@ -115,6 +123,7 @@ function classify(feature: unknown): Advisory | typeof EXCLUDED | typeof UNREADA
 		messageType: p.messageType as Advisory['messageType'],
 		sentAt,
 		effectiveAt,
+		onsetAt,
 		expiresAt,
 		endsAt,
 		references,
@@ -150,6 +159,9 @@ export function parseNwsAlerts(json: unknown): ParsedAlerts | null {
 	return { advisories: advisories.filter((a) => !retired.has(a.id)), unreadable };
 }
 
+const startsAt = (a: Advisory) => a.onsetAt ?? a.effectiveAt;
+
+/** In force or issued for later. Most severe first, then the soonest to start. */
 export function currentAdvisories(list: readonly Advisory[], now: number): Advisory[] {
 	const superseded = new Set(list.flatMap((a) => a.references));
 	return list
@@ -158,20 +170,35 @@ export function currentAdvisories(list: readonly Advisory[], now: number): Advis
 				a.messageType !== 'Cancel' &&
 				!superseded.has(a.id) &&
 				a.effectiveAt <= now + SKEW_MS &&
-				now < a.expiresAt
+				now < a.expiresAt &&
+				(a.endsAt === null || now < a.endsAt)
 		)
 		.sort(
 			(a, b) =>
 				SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] ||
+				Math.max(startsAt(a), now) - Math.max(startsAt(b), now) ||
 				b.sentAt - a.sentAt ||
 				a.id.localeCompare(b.id)
 		);
 }
 
-export function advisoryScope(zones: readonly string[]): string {
+/** "until …", and first "starts …" for a hazard that hasn't begun: issued is not in force. */
+export function advisoryWhen(a: Advisory, now: number): string {
+	const until = `until ${formatAsOf(a.endsAt ?? a.expiresAt, now)}`;
+	return startsAt(a) > now ? `starts ${formatAsOf(startsAt(a), now)} · ${until}` : until;
+}
+
+export const zoneNames = (zones: readonly string[]): string[] =>
+	zones.map((z) => ZONE_LABELS[z] ?? z);
+
+/** NWS has no bay zone for Marin: the interior zone runs to the bay, and only its shore floods. */
+export function advisoryScope({ event, zones }: Pick<Advisory, 'event' | 'zones'>): string {
 	if (zones.some(isCountyZone) || FORECAST_ZONES.every((z) => zones.includes(z)))
 		return 'County-wide';
-	return zones.map((z) => ZONE_LABELS[z] ?? z).join(' · ');
+	const coastalFlood = event.startsWith('Coastal Flood');
+	return zoneNames(zones)
+		.map((name, i) => (coastalFlood && zones[i] === 'CAZ506' ? 'Bay shoreline' : name))
+		.join(' · ');
 }
 
 export interface AdvisoryFeedState {
