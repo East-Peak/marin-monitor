@@ -4,6 +4,7 @@
 	import {
 		newestWeek,
 		pathogenRows,
+		rareResults,
 		weekName,
 		weekStops,
 		type PlantLevel
@@ -15,6 +16,7 @@
 
 	const weeks = $derived(measured.kind === 'value' ? measured.value.weeks : []);
 	const rows = $derived(pathogenRows(weeks, now));
+	const rare = $derived(rareResults(measured.kind === 'value' ? measured.value.rare : [], now));
 	const newest = $derived(newestWeek(weeks));
 
 	const step = (level: PlantLevel['level']) => (level ? WASTEWATER_LEVELS.indexOf(level) + 1 : 0);
@@ -28,6 +30,20 @@
 		{/if}
 	</div>
 
+	{#if rare.found.length}
+		<div class="rare">
+			{#each rare.found as hit (hit.id)}
+				<p class="hit" data-rare={hit.id} data-text-role="body">
+					{hit.label} found in
+					<span class="meta">{hit.plants.map((p) => p.text).join(' · ')}</span>
+				</p>
+			{/each}
+			<p class="meta" data-text-role="meta">
+				Found means traces in sewage, not a confirmed case.{#if rare.found.some((h) => h.id === 'h5')}
+					{' '}Bird flu can also come from animals or milk.{/if}
+			</p>
+		</div>
+	{/if}
 	{#if rows.length}
 		<div class="table">
 			{#each rows as row (row.id)}
@@ -73,10 +89,15 @@
 				<span><i data-step={i + 1}></i>{level}</span>
 			{/each}
 		</p>
-		<p class="meta" data-text-role="meta">
-			CDC compares each plant with its own quiet periods. High doesn't mean unusual, and it isn't a
-			count of sick people. Las Gallinas, Sausalito–Marin City and Mill Valley have no current data.
-		</p>
+		<div class="notes meta" data-text-role="meta">
+			{#if rare.quiet.length}<p data-rare-quiet>{rare.quiet.join(' ')}</p>{/if}
+			<p>
+				High is against each plant's own quiet periods. It isn't a count of sick people.
+				<span class="says"
+					>Las Gallinas, Sausalito–Marin City and Mill Valley have no current data.</span
+				>
+			</p>
+		</div>
 	{:else if measured.kind === 'loading'}
 		<p class="meta" data-text-role="body">Loading wastewater levels…</p>
 	{:else}
@@ -114,6 +135,15 @@
 	.old .level {
 		margin: 0;
 		color: var(--text-muted);
+	}
+	.rare {
+		display: grid;
+		gap: 4px;
+		padding-left: 10px;
+		border-left: 4px solid #fbbf24;
+	}
+	.hit {
+		margin: 0;
 	}
 	.table {
 		display: grid;
@@ -180,6 +210,13 @@
 		justify-content: space-between;
 		margin-top: -6px;
 	}
+	.notes {
+		display: grid;
+		gap: 4px;
+	}
+	.notes p {
+		margin: 0;
+	}
 	.key {
 		display: flex;
 		flex-wrap: wrap;
@@ -198,6 +235,9 @@
 	/* Phone: one line per plant, the virus named once beside them. A dated level needs its own
 	   line, and so does every plant once enlarged text no longer fits one (rem, so it scales). */
 	@media (max-width: 767px) {
+		.card {
+			gap: 9px;
+		}
 		@container pathogens (min-width: 18rem) {
 			.table {
 				gap: 8px;
@@ -231,7 +271,8 @@
 				max-width: none;
 			}
 			.axis,
-			.key .says {
+			.key .says,
+			.notes .says {
 				display: none;
 			}
 			.key {

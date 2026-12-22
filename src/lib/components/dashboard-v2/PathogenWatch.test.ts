@@ -19,23 +19,48 @@ const weeks: WastewaterWeek[] = [
 
 describe('PathogenWatch', () => {
 	it('names the plant and the level, and says its blocks are weeks', () => {
-		const c = show(measuredValue({ weeks, checkedAt: NOW }, 'CDC wastewater levels', NOW));
+		const c = show(
+			measuredValue({ weeks, rare: [], checkedAt: NOW }, 'CDC wastewater levels', NOW)
+		);
 		expect(c.textContent).toContain('8 weeks to Dec 12');
 		expect(c.textContent).toContain('Each block is one week');
 		const novato = c.querySelector('[data-virus="covid"] [data-plant="novato"]');
 		expect(novato?.querySelector('.level')?.textContent).toBe('High');
 		expect(novato?.querySelectorAll('.strip i')).toHaveLength(8);
-		expect(c.textContent).toContain("High doesn't mean unusual");
+		expect(c.textContent).toContain("It isn't a count of sick people");
 	});
 
 	it('each strip reads week by week, by keyboard as by mouse', async () => {
-		show(measuredValue({ weeks, checkedAt: NOW }, 'CDC wastewater levels', NOW));
+		show(measuredValue({ weeks, rare: [], checkedAt: NOW }, 'CDC wastewater levels', NOW));
 		const strip = screen.getByRole('slider', { name: 'COVID, Novato: 8 weeks to Dec 12' });
 		await fireEvent.keyDown(strip, { key: 'ArrowLeft' });
 		expect(strip.getAttribute('aria-valuetext')).toBe('Low · week ending Dec 5');
 		expect(strip.querySelector('[data-readout]')?.textContent).toBe('Low · week ending Dec 5');
 		await fireEvent.keyDown(strip, { key: 'ArrowLeft' });
 		expect(strip.getAttribute('aria-valuetext')).toBe('No level · week ending Nov 28');
+	});
+
+	const h5 = (found: boolean): WastewaterRead => ({
+		weeks,
+		rare: [{ id: 'h5', samples: [{ plant: 'novato', date: '2026-12-14', found }] }],
+		checkedAt: NOW
+	});
+
+	it('a rarer virus shows a row only while it is found, and says what a hit means', () => {
+		const c = show(measuredValue(h5(true), 'CDC wastewater levels', NOW));
+		const row = c.querySelector('[data-rare="h5"]');
+		expect(row?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+			'Bird flu (H5) found in Novato, Dec 14'
+		);
+		expect(c.textContent).toContain('not a confirmed case');
+		expect(c.textContent).toContain('animals or milk');
+	});
+
+	it('a clear test stays in one quiet line', () => {
+		const c = show(measuredValue(h5(false), 'CDC wastewater levels', NOW));
+		expect(c.querySelector('[data-rare]')).toBeNull();
+		expect(c.querySelector('[data-rare-quiet]')?.textContent).toContain('bird flu (H5)');
+		expect(c.textContent).not.toContain('not a confirmed case');
 	});
 
 	it('a failed read says unavailable, never a level', () => {

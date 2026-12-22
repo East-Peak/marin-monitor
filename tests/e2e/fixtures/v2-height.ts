@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, type Route } from '@playwright/test';
 import { parseGgAlertsPage } from '../../../src/lib/server/gg-alerts/parse';
+import { stubRareTests } from './rare-tests';
 import { stubTrailWeather } from './trail-weather';
 import { SOURCES, reportingSnapshot } from './v2-reporting';
 import { settled } from './v2-probe';
@@ -99,6 +100,7 @@ async function stubOutdoorsFixed(page: Page) {
 			}))
 		)
 	);
+	await stubRareTests(page, T0);
 	await stubTrailWeather(page, T0);
 	await page.route(/marine-api\.open-meteo\.com/, (r) =>
 		json(r, {

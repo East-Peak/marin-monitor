@@ -1,3 +1,4 @@
+import { pacificDate } from '$lib/dashboard/pacific-time';
 import { fetchWithTimeout, type OwnerOptions } from './fetch-helpers';
 
 /** CDC's weekly Wastewater Viral Activity Level per plant (public domain, updated Fridays). */
@@ -7,6 +8,15 @@ const FEED = 'https://data.cdc.gov/resource/atcp-73re.json';
 const PLANTS = { 'ID:121': 'novato', 'ID:118': 'central' } as const;
 const VIRUSES = { 'SARS-CoV-2': 'covid', 'Influenza A virus': 'flu-a', RSV: 'rsv' } as const;
 export const WASTEWATER_LEVELS = ['Very Low', 'Low', 'Moderate', 'High', 'Very High'] as const;
+
+/** Rarer viruses: CDC says only whether each sample held one. `sites` differ from the levels' ids. */
+const RARE_SITES = { '121': 'novato', '118': 'central' } as const;
+const RARE_FEEDS = [
+	{ id: 'measles', dataset: 'akvg-8vrb', target: 'mev_wt' },
+	{ id: 'mpox', dataset: 'xpxn-rzgz', target: 'hmpxv' }, // clade i and clade ii
+	{ id: 'h5', dataset: 'mtpu-urpp', target: 'fluav a h5' }
+] as const;
+const RARE_DAYS = 35;
 
 export type PlantId = (typeof PLANTS)[keyof typeof PLANTS];
 export type VirusId = (typeof VIRUSES)[keyof typeof VIRUSES];
@@ -20,8 +30,22 @@ export interface WastewaterWeek {
 	level: WastewaterLevel;
 }
 
+export interface RareSample {
+	plant: PlantId;
+	/** The day it was collected, YYYY-MM-DD. */
+	date: string;
+	found: boolean;
+}
+
+export interface RareTest {
+	id: (typeof RARE_FEEDS)[number]['id'];
+	/** The last five weeks' samples; null when the read failed, which is not the same as clear. */
+	samples: RareSample[] | null;
+}
+
 export interface WastewaterRead {
 	weeks: WastewaterWeek[];
+	rare: RareTest[];
 	checkedAt: number;
 }
 
@@ -43,6 +67,52 @@ function parseWeek(row: Record<string, unknown>): WastewaterWeek | null {
 	return plant && virus && level && weekEnd ? { plant, virus, weekEnd, level } : null;
 }
 
+async function readRows(url: string, signal?: AbortSignal): Promise<Record<string, unknown>[]> {
+	const response = await fetchWithTimeout(url, {
+		headers: { Accept: 'application/json' },
+		signal
+	});
+	if (!response.ok) throw new Error(`CDC wastewater failed: ${response.status}`);
+	const rows: unknown = await response.json();
+	if (!Array.isArray(rows)) throw new Error('CDC wastewater is not a list');
+	return rows;
+}
+
+function parseSample(row: Record<string, unknown>, target: string): RareSample | null {
+	const plant = own(RARE_SITES, row.site);
+	const date = calendarDate(row.sample_collect_date);
+	const answer = row.pcr_target_detect;
+	if (!plant || !date || !String(row.pcr_target).startsWith(target)) return null;
+	return answer === 'yes' || answer === 'no' ? { plant, date, found: answer === 'yes' } : null;
+}
+
+/** Each rarer virus on its own: one failed read never hides another's result. */
+export async function readRareTests({
+	signal,
+	now = Date.now
+}: OwnerOptions & { now?: () => number } = {}): Promise<RareTest[]> {
+	const since = pacificDate(now() - RARE_DAYS * 86_400_000);
+	const params = new URLSearchParams({
+		$select: 'site,pcr_target,pcr_target_detect,sample_collect_date',
+		$where: `state_territory='ca' AND counties_served='Marin' AND sample_collect_date>='${since}'`,
+		$order: 'sample_collect_date DESC',
+		$limit: '500'
+	});
+	return Promise.all(
+		RARE_FEEDS.map(async ({ id, dataset, target }) => {
+			try {
+				const rows = await readRows(
+					`https://data.cdc.gov/resource/${dataset}.json?${params}`,
+					signal
+				);
+				return { id, samples: rows.flatMap((r) => parseSample(r, target) ?? []) };
+			} catch {
+				return { id, samples: null };
+			}
+		})
+	);
+}
+
 /** CDC's levels exactly as published, newest first, or a throw: a failed read is never "no virus". */
 export async function readWastewaterOrThrow({
 	signal,
@@ -55,14 +125,11 @@ export async function readWastewaterOrThrow({
 		$order: 'week_end DESC',
 		$limit: '200'
 	});
-	const response = await fetchWithTimeout(`${FEED}?${params}`, {
-		headers: { Accept: 'application/json' },
-		signal
-	});
-	if (!response.ok) throw new Error(`CDC wastewater failed: ${response.status}`);
-	const rows: unknown = await response.json();
-	if (!Array.isArray(rows)) throw new Error('CDC wastewater is not a list');
-	const weeks = rows.flatMap((r) => parseWeek(r as Record<string, unknown>) ?? []);
+	const [rows, rare] = await Promise.all([
+		readRows(`${FEED}?${params}`, signal),
+		readRareTests({ signal, now })
+	]);
+	const weeks = rows.flatMap((r) => parseWeek(r) ?? []);
 	if (weeks.length === 0) throw new Error('CDC wastewater has no Marin levels');
-	return { weeks, checkedAt: now() };
+	return { weeks, rare, checkedAt: now() };
 }

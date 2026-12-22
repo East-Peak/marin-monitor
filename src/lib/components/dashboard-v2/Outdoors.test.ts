@@ -75,6 +75,7 @@ function input(over: Partial<OutdoorsInput> = {}): OutdoorsInput {
 		trails: { hours: [], checkedAt: NOW - 60_000 },
 		wastewater: {
 			weeks: [{ plant: 'novato', virus: 'covid', weekEnd: '2026-10-10', level: 'High' }],
+			rare: [],
 			checkedAt: NOW - 60_000
 		},
 		outcomes: {

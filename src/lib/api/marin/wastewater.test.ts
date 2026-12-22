@@ -6,8 +6,15 @@ import { fetchWithTimeout } from './fetch-helpers';
 import { readWastewaterOrThrow } from './wastewater';
 
 const mockFetch = vi.mocked(fetchWithTimeout);
-const respond = (data: unknown, ok = true, status = 200) =>
-	mockFetch.mockResolvedValueOnce({ ok, status, json: async () => data } as Response);
+const reply = (data: unknown, ok = true, status = 200) =>
+	({ ok, status, json: async () => data }) as Response;
+/** The weekly levels' answer; CDC's three yes/no datasets answer separately (`rare`). */
+let levels: Response;
+let rare: Record<string, Response | Error>;
+const respond = (data: unknown, ok = true, status = 200) => (levels = reply(data, ok, status));
+const params = (dataset: string) =>
+	new URL(String(mockFetch.mock.calls.find(([url]) => String(url).includes(dataset))![0]))
+		.searchParams;
 const row = (over: Record<string, unknown> = {}) => ({
 	site: 'ID:121',
 	week_end: '2026-12-12',
@@ -16,14 +23,35 @@ const row = (over: Record<string, unknown> = {}) => ({
 	...over
 });
 
-beforeEach(() => vi.clearAllMocks());
+const MEASLES = 'akvg-8vrb';
+const MPOX = 'xpxn-rzgz';
+const H5 = 'mtpu-urpp';
+const sample = (over: Record<string, unknown> = {}) => ({
+	site: '121',
+	pcr_target: 'mev_wt',
+	pcr_target_detect: 'no',
+	sample_collect_date: '2026-12-14',
+	...over
+});
+
+beforeEach(() => {
+	vi.clearAllMocks();
+	rare = { [MEASLES]: reply([]), [MPOX]: reply([]), [H5]: reply([]) };
+	mockFetch.mockImplementation(async (url) => {
+		const id = Object.keys(rare).find((d) => String(url).includes(d));
+		const answer = id ? rare[id] : levels;
+		if (answer instanceof Error) throw answer;
+		return answer;
+	});
+});
 
 describe('readWastewaterOrThrow (CDC weekly levels)', () => {
 	it('asks for the exact county: a loose match also returns Marinette, Wisconsin', async () => {
 		respond([row()]);
 		await readWastewaterOrThrow();
-		const where = new URL(String(mockFetch.mock.calls[0][0])).searchParams.get('$where');
-		expect(where).toBe("state_territory='California' AND counties_served='Marin'");
+		expect(params('atcp-73re').get('$where')).toBe(
+			"state_territory='California' AND counties_served='Marin'"
+		);
 	});
 
 	it("keeps CDC's level word for word, by plant, virus and week", async () => {
@@ -33,7 +61,7 @@ describe('readWastewaterOrThrow (CDC weekly levels)', () => {
 			row({ pathogen_target: 'RSV', week_end: '2026-12-05T00:00:00.000' })
 		]);
 		const read = await readWastewaterOrThrow({ now: () => 5 });
-		expect(read).toEqual({
+		expect(read).toMatchObject({
 			checkedAt: 5,
 			weeks: [
 				{ plant: 'novato', virus: 'covid', weekEnd: '2026-12-12', level: 'High' },
@@ -64,5 +92,59 @@ describe('readWastewaterOrThrow (CDC weekly levels)', () => {
 	])('throws on %s, so a failed read is never shown as no virus', async (_, body, ok) => {
 		respond(body, ok, ok ? 200 : 503);
 		await expect(readWastewaterOrThrow()).rejects.toThrow();
+	});
+});
+
+describe('readWastewaterOrThrow (CDC yes/no tests)', () => {
+	const NOW = Date.parse('2026-12-22T20:00:00Z');
+	const read = async () => (await readWastewaterOrThrow({ now: () => NOW })).rare;
+
+	it('asks each test for Marin samples from the last five weeks', async () => {
+		respond([row()]);
+		await read();
+		for (const dataset of [MEASLES, MPOX, H5])
+			expect(params(dataset).get('$where')).toBe(
+				"state_territory='ca' AND counties_served='Marin' AND sample_collect_date>='2026-11-17'"
+			);
+	});
+
+	it('keeps found and not found, by plant and day', async () => {
+		respond([row()]);
+		rare[MEASLES] = reply([sample(), sample({ site: '118', sample_collect_date: '2026-12-08' })]);
+		rare[H5] = reply([sample({ pcr_target: 'fluav a h5', pcr_target_detect: 'yes' })]);
+		expect(await read()).toEqual([
+			{
+				id: 'measles',
+				samples: [
+					{ plant: 'novato', date: '2026-12-14', found: false },
+					{ plant: 'central', date: '2026-12-08', found: false }
+				]
+			},
+			{ id: 'mpox', samples: [] },
+			{ id: 'h5', samples: [{ plant: 'novato', date: '2026-12-14', found: true }] }
+		]);
+	});
+
+	it('reads both mpox clades, and drops other targets, plants, answers and dates', async () => {
+		respond([row()]);
+		rare[MPOX] = reply([
+			sample({ pcr_target: 'hmpxv clade i', pcr_target_detect: 'yes' }),
+			sample({ pcr_target: 'hmpxv clade ii' }),
+			sample({ pcr_target: 'nvo', pcr_target_detect: 'yes' }),
+			sample({ pcr_target: 'hmpxv clade i', site: '120' }),
+			sample({ pcr_target: 'hmpxv clade i', pcr_target_detect: 'inconclusive' }),
+			sample({ pcr_target: 'hmpxv clade i', sample_collect_date: '2026-02-30' })
+		]);
+		expect((await read())[1].samples?.map((s) => s.found)).toEqual([true, false]);
+	});
+
+	it('a failed test is unread, not clear, and hides neither the others nor the levels', async () => {
+		respond([row()]);
+		rare[MEASLES] = new Error('timeout');
+		rare[MPOX] = reply([], false, 503);
+		rare[H5] = reply([sample({ pcr_target: 'fluav a h5', pcr_target_detect: 'yes' })]);
+		const all = await readWastewaterOrThrow({ now: () => NOW });
+		expect(all.weeks).toHaveLength(1);
+		expect(all.rare.map((t) => t.samples?.length ?? null)).toEqual([null, null, 1]);
 	});
 });
