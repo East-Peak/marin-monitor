@@ -272,10 +272,8 @@ describe('getDipseaRaceDate', () => {
 		expect(date.getDate()).toBe(14);
 	});
 
-	it('sets 7:30 AM start time', () => {
-		const date = getDipseaRaceDate(2026);
-		expect(date.getHours()).toBe(7);
-		expect(date.getMinutes()).toBe(30);
+	it('starts at 7:30 AM in Marin, wherever the server is', () => {
+		expect(getDipseaRaceDate(2026).toISOString()).toBe('2026-06-14T14:30:00.000Z');
 	});
 
 	it('works for different years', () => {

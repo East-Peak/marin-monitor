@@ -22,7 +22,7 @@ export interface NpsAlert {
 	parkCode: string;
 	category: string; // 'Danger', 'Caution', 'Information', 'Park Closure'
 	url: string;
-	lastIndexedDate: string;
+	lastIndexedDate: string | null;
 }
 
 export const PARK_NAMES: Record<string, string> = {
@@ -54,7 +54,7 @@ export async function fetchNpsAlerts({ signal }: OwnerOptions = {}): Promise<New
 			title: alert.title,
 			link: alert.url || `https://www.nps.gov/${alert.parkCode}/planyourvisit/conditions.htm`,
 			// NaN when the park gives no date we can read: undated, not new.
-			timestamp: new Date(alert.lastIndexedDate).getTime(),
+			timestamp: Date.parse(alert.lastIndexedDate ?? ''),
 			description: alert.description?.slice(0, 300),
 			source: `NPS – ${PARK_NAMES[alert.parkCode] || alert.parkCode.toUpperCase()}`,
 			category: 'outdoors',

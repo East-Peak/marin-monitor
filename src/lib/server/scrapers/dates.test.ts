@@ -87,7 +87,9 @@ describe('a date with no year takes the nearest one', () => {
 describe('Pacific wall times, summer and winter', () => {
 	it.each([
 		['06/15/2027 6:00PM', JUN_1, '2027-06-16T01:00:00.000Z', 'Tue, Jun 15, 6:00 PM'],
-		['01/15/2027 6:00PM', JAN_2, '2027-01-16T02:00:00.000Z', 'Fri, Jan 15, 6:00 PM']
+		['01/15/2027 6:00PM', JAN_2, '2027-01-16T02:00:00.000Z', 'Fri, Jan 15, 6:00 PM'],
+		// The page has run the two together.
+		['06/16/20277:05PM', JUN_1, '2027-06-17T02:05:00.000Z', 'Wed, Jun 16, 7:05 PM']
 	])('a Pacifics game at %s', async (when, now, iso, shown) => {
 		pages['pacificsbaseball.com/pacifics.asp'] =
 			`<table><tr><td bgcolor="#acd8ef"><small>${when.replace(' ', '&nbsp;')}</small></td></tr></table>`;
@@ -152,7 +154,9 @@ describe('Pacific wall times, summer and winter', () => {
 	it('police dates are Marin’s', async () => {
 		vi.useFakeTimers({ now: at('2026-07-20T00:00:00Z') });
 		pages['fairfax'] = JSON.stringify([
-			{ id: 1, date: '2026-07-04T09:51:00', title: { rendered: 'Log' }, link: 'https://x.test/1' }
+			{ id: 1, date: '2026-07-04T09:51:00', title: { rendered: 'Log' }, link: 'https://x.test/1' },
+			// One undated log never costs the others.
+			{ id: 3, title: { rendered: 'Undated' }, link: 'https://x.test/3' }
 		]);
 		pages['cityofmillvalley.gov'] = JSON.stringify({
 			Documents: [

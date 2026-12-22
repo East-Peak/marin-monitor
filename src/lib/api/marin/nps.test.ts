@@ -132,9 +132,9 @@ describe('fetchNpsAlerts', () => {
 		expect(result[0].timestamp).toBe(new Date('2024-03-01T12:00:00Z').getTime());
 	});
 
-	it('an alert with no readable date is undated, still listed and still live', async () => {
+	it.each(['', null])('an alert dated %j is undated, still listed and still live', async (date) => {
 		mockFetch.mockResolvedValueOnce(
-			makeResponse([{ ...validAlerts[0], category: 'Danger', lastIndexedDate: '' }])
+			makeResponse([{ ...validAlerts[0], category: 'Danger', lastIndexedDate: date }])
 		);
 		const [alert] = await fetchNpsAlerts();
 		expect(alert.timestamp).toBeNaN();

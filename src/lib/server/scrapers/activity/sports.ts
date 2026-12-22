@@ -118,7 +118,7 @@ export async function scrapePacificsSchedule(now: number): Promise<NewsItem[]> {
 			const dateMatch = dateText.match(/(\d{1,2}\/\d{1,2}\/\d{4})\s*(\d{1,2}:\d{2}\s*(?:AM|PM))/i);
 			if (!dateMatch) continue;
 
-			const gameDate = printedInstant(dateMatch[0]);
+			const gameDate = printedInstant(`${dateMatch[1]} ${dateMatch[2]}`);
 			if (!gameDate) continue;
 
 			// Extract event link if present

@@ -206,7 +206,7 @@ async function fetchFairfaxLogs(): Promise<NewsItem[]> {
 
 	const docs = (await response.json()) as Array<{
 		id: number;
-		date: string;
+		date?: string | null;
 		title?: { rendered?: string };
 		link: string;
 		meta?: { document?: string };
@@ -215,7 +215,7 @@ async function fetchFairfaxLogs(): Promise<NewsItem[]> {
 	return docs
 		.map((doc) => {
 			// WordPress gives the site's own wall time, with no zone.
-			const posted = parsePacificWallTime(doc.date.slice(0, 16));
+			const posted = parsePacificWallTime((doc.date ?? '').slice(0, 16));
 			if (posted === null) return undated(`Fairfax log ${doc.id}`);
 			return buildDocumentItem({
 				id: `fairfax-police-log-${doc.id}`,
