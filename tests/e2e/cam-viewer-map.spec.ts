@@ -3,6 +3,7 @@ import { reportingSnapshot } from './fixtures/v2-reporting';
 import { mapCenter, settled } from './fixtures/v2-probe';
 import { CAM_HOSTS, FRAME_16_9, png } from './fixtures/cams';
 import { frameProblems } from './fixtures/frame-whole';
+import { viewerCameras } from '../../src/lib/dashboard/cam-viewer';
 import { CAMERAS } from '../../src/lib/config/cameras';
 import { CALTRANS_CAMS } from '../../src/lib/config/caltrans-cams';
 
@@ -21,7 +22,7 @@ const json = (route: Route, body: unknown) =>
 /** Southern Marin: Mt. Tam to the Golden Gate. */
 const VIEW = '#11.5/37.89/-122.56';
 
-async function open(page: Page, path: string) {
+async function stub(page: Page) {
 	await page.route(
 		/\/api\/(data|nps|transit|airport-status|health|feeds|article|geocode|calfire|traffic)\b|earthquake\.usgs\.gov|api\.weather\.gov|tidesandcurrents/,
 		(r) => r.fulfill({ status: 503, body: 'stubbed' })
@@ -40,6 +41,9 @@ async function open(page: Page, path: string) {
 			})
 			.catch(() => {})
 	);
+}
+async function open(page: Page, path: string) {
+	await stub(page);
 	await page.goto(path);
 	await expect(page.locator('[data-layout="explore"][data-hydrated="true"]')).toBeVisible();
 	await settled(page);
@@ -186,4 +190,65 @@ test('with the Cameras layer off, a loaded link is the asked-for camera alone (C
 	await open(page, `/map?probe&layers=fire&cam=alert-tam-east${VIEW}`);
 	await expect(viewer(page)).toHaveAttribute('data-camera-id', 'alert-tam-east');
 	await expect(viewer(page).locator('.count')).toHaveText('1 / 1');
+});
+
+/** Every viewer camera: what the dashboard's own links step through. */
+const WHOLE_WALL = `/ ${viewerCameras().length}`;
+const CARTO_STYLE = 'https://basemaps.cartocdn.com/gl/**/style.json';
+
+for (const { failure, breakMap } of [
+	{
+		failure: 'the basemap style fails',
+		breakMap: (page: Page) => page.route(CARTO_STYLE, (r) => r.abort('failed'))
+	},
+	{
+		failure: 'the basemap style breaks partway',
+		breakMap: (page: Page) =>
+			page.route(CARTO_STYLE, (r) =>
+				json(r, { version: 8, sources: { odd: { type: 'not-a-source' } }, layers: [] })
+			)
+	},
+	{
+		failure: 'the browser has no WebGL2',
+		breakMap: (page: Page) =>
+			page.addInitScript(() => {
+				const real = HTMLCanvasElement.prototype.getContext;
+				HTMLCanvasElement.prototype.getContext = function (
+					this: HTMLCanvasElement,
+					...args: unknown[]
+				) {
+					return String(args[0]).includes('webgl') ? null : real.apply(this, args as never);
+				} as typeof real;
+			})
+	}
+])
+	test(`a loaded /map?cam link still opens when ${failure}, on every camera`, async ({ page }) => {
+		const uncaught: string[] = [];
+		page.on('pageerror', (e) => uncaught.push(e.message));
+		await stub(page);
+		await breakMap(page);
+		await page.goto(`/map?layers=cams&cam=caltrans-ignacio${VIEW}`);
+		await expect(viewer(page)).toHaveAttribute('data-camera-id', 'caltrans-ignacio');
+		await expect(viewer(page).locator('.count')).toContainText(WHOLE_WALL);
+		await page.keyboard.press('Escape');
+		await expect(viewer(page)).toBeHidden();
+		expect(new URL(page.url()).searchParams.get('cam')).toBeNull();
+		expect(uncaught).toEqual([]);
+	});
+
+test('a slow map keeps the link’s in-view sequence', async ({ page }) => {
+	await stub(page);
+	let answer = () => {};
+	const held = new Promise<void>((resolve) => (answer = resolve));
+	await page.route(CARTO_STYLE, async (r) => {
+		await held;
+		await r.fallback();
+	});
+	await page.goto(`/map?probe&layers=cams&cam=caltrans-ignacio${VIEW}`);
+	await expect(page.locator('[data-layout="explore"][data-hydrated="true"]')).toBeVisible();
+	await page.waitForTimeout(3000);
+	await expect(viewer(page)).toBeHidden();
+	answer();
+	await expect(viewer(page)).toHaveAttribute('data-camera-id', 'caltrans-ignacio');
+	await expect(viewer(page).locator('.count')).not.toContainText(WHOLE_WALL);
 });

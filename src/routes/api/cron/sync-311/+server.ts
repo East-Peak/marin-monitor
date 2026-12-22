@@ -3,6 +3,7 @@ import { env } from '$env/dynamic/private';
 import { verifyCronAuth } from '$lib/server/cron-auth';
 import { cronErrorResponse } from '$lib/server/cron-response';
 import { fetchWithTimeout } from '$lib/server/fetch-utils';
+import { fetchIssuePhoto } from '$lib/server/issue-photos';
 import type { RequestHandler } from './$types';
 
 export const config = { maxDuration: 60 };
@@ -21,7 +22,7 @@ interface SeeClickFixIssue {
 	[key: string]: unknown;
 }
 
-/** Download an image from SeeClickFix (follows redirects) and store in Vercel Blob. */
+/** Copy an issue's photo into our storage; null, and a warning, when it can't be had. */
 async function storeImage(
 	issueId: number,
 	imageUrl: string,
@@ -30,30 +31,10 @@ async function storeImage(
 	const blobKey = `311-images/${issueId}-${size}.jpg`;
 
 	try {
-		const response = await fetchWithTimeout(
-			imageUrl,
-			{
-				headers: { 'User-Agent': 'MarinMonitor/1.0' },
-				redirect: 'follow'
-			},
-			10000
-		);
-
-		if (!response.ok) {
-			console.warn(`[sync-311] Image fetch failed for ${issueId}: HTTP ${response.status}`);
-			return null;
-		}
-
-		const imageData = await response.arrayBuffer();
-		if (imageData.byteLength < 100) {
-			console.warn(`[sync-311] Image too small for ${issueId}: ${imageData.byteLength} bytes`);
-			return null;
-		}
-
-		const contentType = response.headers.get('content-type') || 'image/jpeg';
-		await put(blobKey, Buffer.from(imageData), {
+		const { type, bytes } = await fetchIssuePhoto(imageUrl);
+		await put(blobKey, bytes, {
 			access: 'private',
-			contentType,
+			contentType: type,
 			addRandomSuffix: false,
 			allowOverwrite: true,
 			token: env.BLOB_READ_WRITE_TOKEN
@@ -62,7 +43,7 @@ async function storeImage(
 		return `/api/data/311-image?id=${issueId}&size=${size}`;
 	} catch (err) {
 		console.warn(
-			`[sync-311] Image store error for ${issueId}: ${err instanceof Error ? err.message : String(err)}`
+			`[sync-311] No photo for ${issueId}: ${err instanceof Error ? err.message : String(err)}`
 		);
 		return null;
 	}

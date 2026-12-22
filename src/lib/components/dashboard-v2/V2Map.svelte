@@ -95,6 +95,7 @@
 		oncamera,
 		onexit,
 		onvisible,
+		onfail,
 		readsSettled = true
 	}: {
 		data: V2MapData;
@@ -118,6 +119,8 @@
 		onexit?: () => void;
 		/** The map's visible bounds (clear of the docked panel), on every settled move. */
 		onvisible?: (b: Bounds) => void;
+		/** The map cannot draw, so no bounds will come. */
+		onfail?: () => void;
 		/** The controller's first full read has landed: a seeded value can now prove absence. */
 		readsSettled?: boolean;
 	} = $props();
@@ -568,7 +571,7 @@
 		<div class="v2-map-rail">{@render layerPanel(true)}</div>
 	{/if}
 	<div class="v2-map-canvas" id="v2-map-canvas" data-text-role="control" bind:this={canvasEl}>
-		<MapContainer {initialView}>
+		<MapContainer {initialView} {onfail}>
 			<MapDataLayer
 				earthquakes={quakes}
 				alertPulses={false}
