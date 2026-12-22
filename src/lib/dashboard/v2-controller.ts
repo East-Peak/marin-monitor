@@ -35,7 +35,7 @@ import { readFireIncidentsOrThrow, type FireRead } from '$lib/api/marin/calfire'
 import { readMarineForecastOrThrow, type MarineForecastRead } from '$lib/api/marin/marine';
 import { readAirQualityOrThrow, type AirQualityRead } from '$lib/api/marin/airnow';
 import { readEarthquakesWeekOrThrow, type EarthquakeRead } from '$lib/api/marin/usgs';
-import { readWastewaterOrThrow, type WastewaterRead } from '$lib/api/marin/wastewater';
+import type { WastewaterRead } from '$lib/api/marin/wastewater';
 import { fetchHealthReport, type HealthReportJson } from '$lib/api/marin/health-report';
 import { fetchMarinAdvisories } from '$lib/api/marin/nws-advisories';
 import { fetchHourlyPopOrThrow } from '$lib/api/marin/nws-hourly';
@@ -286,7 +286,8 @@ function outdoorsDatasets(stores: OutdoorsStores): DatasetDef[] {
 			tier: 'detail',
 			load: async (signal) => ({
 				ok: true,
-				data: await readWastewaterOrThrow({ signal }),
+				// Loaded with its card, not with the page: the home page's first JS has a budget.
+				data: await (await import('$lib/api/marin/wastewater')).readWastewaterOrThrow({ signal }),
 				dataSource: 'live'
 			}),
 			commit: (d) => stores.wastewater.set(d),

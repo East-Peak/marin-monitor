@@ -89,12 +89,15 @@ function input(over: Partial<OutdoorsInput> = {}): OutdoorsInput {
 }
 
 describe('Outdoors', () => {
-	it('every card names its source and time: once at the foot, or on each row of the three-source card', () => {
+	it('every card names its source and time: once at the foot, or on each row of the three-source card', async () => {
 		const { container } = render(Outdoors, {
 			view: outdoorsView(input()),
 			now: NOW,
 			onopen: vi.fn()
 		});
+		await vi.waitFor(() =>
+			expect(container.querySelector('[data-card="pathogens"] [data-virus]')).not.toBeNull()
+		);
 		const cards = container.querySelectorAll('[data-card]');
 		expect(cards.length).toBe(5);
 		const footed = [...cards].filter((c) => c.getAttribute('data-card') !== 'ground');

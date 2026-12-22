@@ -301,6 +301,8 @@ export async function phoneHeight(
 				.getByRole('slider', { name: /^Temperature/ })
 				.locator('[data-col-time]')
 		).toHaveCount(29);
+		// Pathogen Watch loads on its own: its limit below includes the full card.
+		await expect(page.locator('[data-card="pathogens"] [data-virus]')).toHaveCount(3);
 		// Every section really is open before the document is measured (Codex B2 #3), and
 		// every toggle on the page is checked too.
 		for (const id of ['getting-around', 'outdoors', 'news', 'cost', 'events'])

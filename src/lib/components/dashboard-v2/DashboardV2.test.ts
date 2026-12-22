@@ -423,6 +423,7 @@ describe('DashboardV2 town display across hydration', () => {
 	async function firstRenderHtml(storedTown: string | null): Promise<string> {
 		localStorage.clear();
 		if (storedTown) localStorage.setItem('mm_town', storedTown);
+		await vi.dynamicImportSettled(); // Pathogen Watch's chunk, still loading from the last render
 		vi.resetModules();
 		remockMap();
 		const [{ mount, unmount }, { default: Component }] = await Promise.all([
@@ -444,6 +445,7 @@ describe('DashboardV2 town display across hydration', () => {
 		expect(await firstRenderHtml('mill-valley')).toBe(server);
 
 		localStorage.setItem('mm_town', 'mill-valley');
+		await vi.dynamicImportSettled(); // Pathogen Watch's chunk, still loading from the last render
 		vi.resetModules();
 		remockMap();
 		const [{ flushSync }, { render: renderFresh }, { default: Fresh }] = await Promise.all([

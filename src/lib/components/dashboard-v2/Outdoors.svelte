@@ -15,12 +15,14 @@
 	import { staticRow } from '$lib/dashboard/status-row';
 	import CardSource from './CardSource.svelte';
 	import ChartReadout from './ChartReadout.svelte';
-	import PathogenWatch from './PathogenWatch.svelte';
 	import { OBSERVATION_PLACE } from '$lib/weather/brief';
 	import StatusRow from './StatusRow.svelte';
 	import WeatherColumns from './WeatherColumns.svelte';
 
 	let { view, now, onopen }: { view: OutdoorsView; now: number; onopen: () => void } = $props();
+
+	// Its own chunk: the home page's first JS stays inside its budget (phone-js-budget).
+	const pathogenWatch = import('./PathogenWatch.svelte');
 
 	// Section.svelte mounts this body only while the section is open: mounting is opening (§7).
 	onMount(() => onopen());
@@ -441,7 +443,17 @@
 		</article>
 	</div>
 
-	<PathogenWatch measured={view.wastewater} {now} />
+	{#await pathogenWatch}
+		<article class="card" data-card="pathogens">
+			<p class="muted" data-text-role="body">Loading wastewater levels…</p>
+		</article>
+	{:then { default: PathogenWatch }}
+		<PathogenWatch measured={view.wastewater} {now} />
+	{:catch}
+		<article class="card" data-card="pathogens">
+			<p class="muted" data-text-role="body">Wastewater levels unavailable</p>
+		</article>
+	{/await}
 </div>
 
 <style>
