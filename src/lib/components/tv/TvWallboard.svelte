@@ -33,12 +33,7 @@
 	import type { StoreClaim } from '$lib/stores/ownership';
 	import { townFilter } from '$lib/stores/town-filter';
 	import { isWithinWindow } from '$lib/news/recency';
-	import {
-		fetchFireIncidents,
-		fetchAirQuality,
-		fetchStreamGauges,
-		fetchObservedWeather
-	} from '$lib/api/marin';
+	import { fetchFireIncidents, fetchAirQuality, fetchStreamGauges } from '$lib/api/marin';
 	import { fetchTidePredictions } from '$lib/api/marin/tides';
 	import { createTvNewsLoader, TV_NEWS_SOURCES } from './tv-news';
 	import { fetchHourlyForecast } from '$lib/api/marin/nws-hourly';
@@ -55,7 +50,8 @@
 	import { fetchDrivewayDataWithStatus } from '$lib/api/marin/driveway';
 	import { fetchGasPriceDataWithStatus } from '$lib/api/marin/gas-prices';
 	import { fetchHousingDataWithStatus } from '$lib/api/marin/housing';
-	import { computeHeroDirt } from '$lib/analysis/indicators';
+	import { readTrailWeatherOrThrow, type TrailWeather } from '$lib/api/marin/trail-weather';
+	import { trailDirt } from '$lib/dashboard/trail-dirt';
 	import { tvIndexData } from '$lib/stores/tv';
 	import type { NewsItem, AirQualityData, TidePrediction } from '$lib/types';
 	import type { CompositeData } from '$lib/types/composite';
@@ -69,7 +65,6 @@
 	import type { GasPriceData } from '$lib/types/gas';
 	import type { HousingMetric } from '$lib/api/marin/housing';
 	import type { StreamGauge } from '$lib/api/marin/streams';
-	import type { HeroDirtScore } from '$lib/analysis/indicators';
 	import { initSwipe, progressSwipe, commitSwipe, shouldBailSwipe, type SwipeState } from './swipe';
 
 	/** The Lifestyle Index's server-side flag (LIFE2): its hero replaces the composite's. */
@@ -91,7 +86,7 @@
 	let aqiData = $state<AirQualityData | null>(null);
 	let tidePredictions = $state<TidePrediction[]>([]);
 	let streamGauges = $state<StreamGauge[]>([]);
-	let heroDirt = $state<HeroDirtScore | null>(null);
+	let trailWeather = $state.raw<TrailWeather | null>(null);
 
 	// 311 items from the store (for 311 photo wall and map overlay)
 	const threeOneOneItems = $derived($threeOneOneNews.items ?? []);
@@ -186,6 +181,7 @@
 	let clockText = $state('');
 	/** The wall clock in ms, ticked with the clock text: what ages the observed "Now". */
 	let clockMs = $state(Date.now());
+	const trails = $derived(trailWeather && trailDirt(trailWeather.hours, clockMs));
 	let clockTimer: ReturnType<typeof setInterval> | null = null;
 
 	function updateClock() {
@@ -442,7 +438,11 @@
 
 		if (viewId === 'west') {
 			const items: RegionContextItem[] = [];
-			if (heroDirt) items.push({ label: 'Trail conditions', value: heroDirt.label });
+			if (trails)
+				items.push({
+					label: 'Trail dirt, estimated',
+					value: `${trails.quick.state} (quick to dry), ${trails.slow.state} (slow)`
+				});
 			const westStreams = streamGauges.filter((s) => s.streamflow != null && s.lon < -122.6);
 			if (westStreams.length > 0) {
 				const avgCfs = Math.round(
@@ -638,11 +638,11 @@
 		const housing = await fetchHousingDataWithStatus();
 		applyResult('housing', housing, (v) => (housingData = v), errors);
 
-		const [aqiResult, tidesResult, streamsResult, observedResult] = await Promise.allSettled([
+		const [aqiResult, tidesResult, streamsResult, trailResult] = await Promise.allSettled([
 			fetchAirQuality(),
 			fetchTidePredictions(),
 			fetchStreamGauges(),
-			fetchObservedWeather(37.97, -122.53)
+			readTrailWeatherOrThrow()
 		]);
 
 		if (aqiResult.status === 'fulfilled') aqiData = aqiResult.value;
@@ -655,25 +655,10 @@
 		else
 			errors.push(`streams: ${(streamsResult.reason as Error)?.message ?? streamsResult.reason}`);
 
-		let observed: Awaited<ReturnType<typeof fetchObservedWeather>> | null = null;
-		if (observedResult.status === 'fulfilled') {
-			observed = observedResult.value;
-		} else {
-			errors.push(
-				`observed-weather: ${(observedResult.reason as Error)?.message ?? observedResult.reason}`
-			);
-		}
-
-		if (observed && hourlyPeriods.length > 0) {
-			try {
-				heroDirt = computeHeroDirt(observed, hourlyPeriods);
-			} catch (err) {
-				errors.push(`hero-dirt: ${(err as Error).message}`);
-				heroDirt = null;
-			}
-		} else {
-			heroDirt = null;
-		}
+		// A failed read clears it: yesterday's dirt is not today's.
+		trailWeather = trailResult.status === 'fulfilled' ? trailResult.value : null;
+		if (trailResult.status === 'rejected')
+			errors.push(`trails: ${(trailResult.reason as Error)?.message ?? trailResult.reason}`);
 	}
 
 	let refreshInFlight = false;
@@ -863,19 +848,7 @@
 					{:else if screen.id === 'outdoors'}
 						<TvOutdoorsCard
 							surf={[]}
-							dirt={heroDirt
-								? {
-										condition: heroDirt.label,
-										color: heroDirt.color,
-										lastRain: heroDirt.summary,
-										score: heroDirt.score,
-										moistureEstimate: heroDirt.moistureEstimate,
-										dryingRate: heroDirt.dryingRate,
-										seasonalBaseline: heroDirt.seasonalBaseline,
-										confidence: heroDirt.confidence,
-										trailIntel: heroDirt.trailIntel
-									}
-								: null}
+							dirt={trails}
 							streams={streamGauges
 								.filter((s) => s.streamflow != null)
 								.map((s) => ({

@@ -35,6 +35,7 @@ import { readFireIncidentsOrThrow, type FireRead } from '$lib/api/marin/calfire'
 import { readMarineForecastOrThrow, type MarineForecastRead } from '$lib/api/marin/marine';
 import { readAirQualityOrThrow, type AirQualityRead } from '$lib/api/marin/airnow';
 import { readEarthquakesWeekOrThrow, type EarthquakeRead } from '$lib/api/marin/usgs';
+import type { TrailWeather } from '$lib/api/marin/trail-weather';
 import type { WastewaterRead } from '$lib/api/marin/wastewater';
 import { fetchHealthReport, type HealthReportJson } from '$lib/api/marin/health-report';
 import { fetchMarinAdvisories } from '$lib/api/marin/nws-advisories';
@@ -281,6 +282,20 @@ function outdoorsDatasets(stores: OutdoorsStores): DatasetDef[] {
 			observedAtOf: (d) => isoOrNull(d.reading ? d.reading.observedAt : d.checkedAt),
 			maxAgeMs: AIR_MAX_AGE_MS
 		}),
+		dataset<TrailWeather>({
+			...D.trails,
+			tier: 'detail',
+			load: async (signal) => ({
+				ok: true,
+				data: await (
+					await import('$lib/api/marin/trail-weather')
+				).readTrailWeatherOrThrow({ signal }),
+				dataSource: 'live'
+			}),
+			commit: (d) => stores.trails.set(d),
+			observedAtOf: (d) => isoOrNull(d.checkedAt),
+			maxAgeMs: OUTDOORS_MAX_AGE_MS
+		}),
 		dataset<WastewaterRead>({
 			...D.wastewater,
 			tier: 'detail',
@@ -398,6 +413,7 @@ interface OutdoorsStores {
 	fires: Writable<FireRead | null>;
 	quakesWeek: Writable<EarthquakeRead | null>;
 	airQuality: Writable<AirQualityRead | null>;
+	trails: Writable<TrailWeather | null>;
 	wastewater: Writable<WastewaterRead | null>;
 }
 
@@ -535,6 +551,7 @@ export interface DashboardV2Controller {
 	fires: Readable<FireRead | null>;
 	quakesWeek: Readable<EarthquakeRead | null>;
 	airQuality: Readable<AirQualityRead | null>;
+	trails: Readable<TrailWeather | null>;
 	wastewater: Readable<WastewaterRead | null>;
 	/** Cost & Character's own reads, loaded through ensure(COST_DATASETS.*.id). */
 	cost: Readable<CostReads>;
@@ -563,6 +580,7 @@ export function createDashboardV2Controller(deps: ControllerDeps): DashboardV2Co
 		fires: writable(null),
 		quakesWeek: writable(null),
 		airQuality: writable(null),
+		trails: writable(null),
 		wastewater: writable(null)
 	};
 	const cost = writable<CostReads>({
@@ -773,6 +791,7 @@ export function createDashboardV2Controller(deps: ControllerDeps): DashboardV2Co
 		fires: { subscribe: outdoors.fires.subscribe },
 		quakesWeek: { subscribe: outdoors.quakesWeek.subscribe },
 		airQuality: { subscribe: outdoors.airQuality.subscribe },
+		trails: { subscribe: outdoors.trails.subscribe },
 		wastewater: { subscribe: outdoors.wastewater.subscribe },
 		cost: { subscribe: cost.subscribe },
 		civic: { subscribe: civic.subscribe },

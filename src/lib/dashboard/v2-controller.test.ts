@@ -17,6 +17,7 @@ const fetchers = vi.hoisted(() => ({
 	airport: vi.fn(),
 	traffic: vi.fn(),
 	marine: vi.fn(),
+	trails: vi.fn(),
 	wastewater: vi.fn(),
 	fires: vi.fn(),
 	quakesWeek: vi.fn(),
@@ -56,6 +57,10 @@ vi.mock('$lib/api/marin/health-report', async (orig) => ({
 vi.mock('$lib/api/marin/airport-status', async (orig) => ({
 	...(await orig<object>()),
 	fetchAirportStatusOrThrow: fetchers.airport
+}));
+vi.mock('$lib/api/marin/trail-weather', async (orig) => ({
+	...(await orig<typeof import('$lib/api/marin/trail-weather')>()),
+	readTrailWeatherOrThrow: fetchers.trails
 }));
 vi.mock('$lib/api/marin/wastewater', async (orig) => ({
 	...(await orig<typeof import('$lib/api/marin/wastewater')>()),
@@ -795,6 +800,17 @@ describe('createDashboardV2Controller', () => {
 		await c.ensure('wastewater');
 		expect(get(c.wastewater)).toEqual(read);
 		expect(get(c.datasetOutcomes).wastewater).toEqual({ kind: 'live', observedAt: NOW - 60_000 });
+	});
+
+	it('trail weather loads only through ensure, timed by our check', async () => {
+		const read = { hours: [], checkedAt: NOW - 60_000 };
+		fetchers.trails.mockResolvedValue(read);
+		const c = controller();
+		await c.start();
+		expect(fetchers.trails).not.toHaveBeenCalled();
+		await c.ensure('trails');
+		expect(get(c.trails)).toEqual(read);
+		expect(get(c.datasetOutcomes).trails).toEqual({ kind: 'live', observedAt: NOW - 60_000 });
 	});
 
 	it("air quality loads only through ensure, timed by AirNow's observation hour", async () => {

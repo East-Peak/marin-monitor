@@ -6,6 +6,11 @@ All notable changes to Marin Monitor are documented here.
 
 ## 2026-12-22
 
+### Added — Trail dirt: a drying clock
+
+- **Outdoors & Conditions and the TV say whether trails are hero, muddy, firm or dusty, and until about when**, for two kinds of trail: quick to dry (sunny, gravelly) and slow to dry (shady, loamy), with six days either side of now. A little rain on dry ground is hero right away; a lot is mud that takes days to drain.
+- **It is an estimate from rain and drying at one Marin point, not a trail report.** The method and what is only our judgment: `docs/trail-dirt.md`. The TV's old Hero Dirt score, its soil readings and its trail intel are gone.
+
 ### Fixed — Usage counts carry no page address in their headers
 
 - **The browser no longer adds a `Referer` to `/ingest` requests.** The events never held a page's query, but on `/map` that header did, and the proxy passes headers on.

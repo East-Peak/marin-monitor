@@ -47,6 +47,7 @@
 	import { coffeeIndexStore } from '$lib/stores/coffee';
 	import { fitnessStore } from '$lib/stores/fitness';
 	import type { MarineForecastRead } from '$lib/api/marin/marine';
+	import type { TrailWeather } from '$lib/api/marin/trail-weather';
 	import type { WastewaterRead } from '$lib/api/marin/wastewater';
 	import type { FireRead } from '$lib/api/marin/calfire';
 	import type { AirQualityRead } from '$lib/api/marin/airnow';
@@ -143,6 +144,7 @@
 	const fires = controller?.fires ?? readable<FireRead | null>(null);
 	const quakesWeek = controller?.quakesWeek ?? readable<EarthquakeRead | null>(null);
 	const airQuality = controller?.airQuality ?? readable<AirQualityRead | null>(null);
+	const trails = controller?.trails ?? readable<TrailWeather | null>(null);
 	const wastewater = controller?.wastewater ?? readable<WastewaterRead | null>(null);
 	const outcomes =
 		controller?.datasetOutcomes ?? readable<Readonly<Record<string, DatasetFetch>>>({});
@@ -168,7 +170,7 @@
 		void controller?.ensure('airport');
 		void controller?.ensure('traffic');
 	}
-	/** Outdoors reads the brief's own forecast and tides, plus its five detail reads. */
+	/** Outdoors reads the brief's own forecast and tides, plus its six detail reads. */
 	const outdoors = $derived(
 		outdoorsView({
 			brief: $briefState,
@@ -176,6 +178,7 @@
 			fires: $fires,
 			quakes: $quakesWeek,
 			air: $airQuality,
+			trails: $trails,
 			wastewater: $wastewater,
 			outcomes: $outcomes,
 			now: $clock

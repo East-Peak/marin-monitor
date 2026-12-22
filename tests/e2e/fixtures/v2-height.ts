@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, type Route } from '@playwright/test';
 import { parseGgAlertsPage } from '../../../src/lib/server/gg-alerts/parse';
+import { stubTrailWeather } from './trail-weather';
 import { SOURCES, reportingSnapshot } from './v2-reporting';
 import { settled } from './v2-probe';
 import { stubCams } from './cams';
@@ -98,6 +99,7 @@ async function stubOutdoorsFixed(page: Page) {
 			}))
 		)
 	);
+	await stubTrailWeather(page, T0);
 	await page.route(/marine-api\.open-meteo\.com/, (r) =>
 		json(r, {
 			hourly: {
@@ -157,7 +159,7 @@ export async function phoneHeight(
 	{
 		routes = async () => {},
 		populated = async () => {},
-		documentLimit = 5517
+		documentLimit = 5662
 	}: {
 		routes?: (page: Page) => Promise<void>;
 		populated?: (page: Page) => Promise<void>;
@@ -280,11 +282,12 @@ export async function phoneHeight(
 	expect(strip).toBeLessThanOrEqual(220);
 	expect(bottom - strip).toBeLessThanOrEqual(1266);
 	if (mode === 'every section saved open') {
-		// §13.3: with every disclosure open the whole document is ≤ 5,517 (no strip exemption: Codex r1
+		// §13.3: with every disclosure open the whole document is ≤ 5,662 (no strip exemption: Codex r1
 		// #8). Re-baselined from 5,110 on Stuart's ruling, 2026-10-30 (COST0): the approved receipt, its
 		// total, the highlight and the 44 px way measured exactly 5,498 on this worst-case fixture,
 		// with the tallest household on the card and the clock and every read pinned (SWEEP1).
-		// 5,517 with Pathogen Watch in Outdoors: Stuart's ruling, 2026-12-22.
+		// 5,517 with Pathogen Watch in Outdoors, then 5,662 with Trail Dirt, whose card and gap are
+		// 145 (Stuart approved about 130): 2026-12-22.
 		const ga = page.locator('section#getting-around');
 		await expect(ga.locator('[data-ga="roads"] [data-row]')).toHaveCount(3);
 		await expect(ga.locator('[data-ga="transit"] [data-row]')).toHaveCount(3, {
@@ -301,8 +304,9 @@ export async function phoneHeight(
 				.getByRole('slider', { name: /^Temperature/ })
 				.locator('[data-col-time]')
 		).toHaveCount(29);
-		// Pathogen Watch loads on its own: its limit below includes the full card.
+		// Pathogen Watch and Trail Dirt load on their own: the limit below includes both.
 		await expect(page.locator('[data-card="pathogens"] [data-virus]')).toHaveCount(3);
+		await expect(page.locator('[data-card="trails"] [data-state]')).toHaveCount(2);
 		// Every section really is open before the document is measured (Codex B2 #3), and
 		// every toggle on the page is checked too.
 		for (const id of ['getting-around', 'outdoors', 'news', 'cost', 'events'])

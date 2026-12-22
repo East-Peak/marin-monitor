@@ -115,7 +115,11 @@ test.describe('desktop 1440: Outdoors beside Getting Around (Goal 2)', () => {
 			page.locator('#outdoors [data-chart="hours"] [data-segment]').first()
 		).toBeVisible();
 		// The three-source card names each source on its row; the other cards keep one foot (TEXT1 1d).
-		await expect(page.locator('#outdoors [data-card-source]')).toHaveCount(4);
+		await expect(page.locator('#outdoors [data-card-source]')).toHaveCount(5);
+		await expect(page.locator('#outdoors [data-card="trails"] [data-state]')).toHaveText([
+			'Hero',
+			'Muddy'
+		]);
 		await expect(page.locator('#outdoors [data-card="pathogens"] [data-virus]')).toHaveCount(3);
 		await expect(page.locator('#outdoors [data-card="ground"]')).toContainText('None near');
 		await expect(page.locator('#outdoors [data-row="air"]')).toContainText('14 · Good');

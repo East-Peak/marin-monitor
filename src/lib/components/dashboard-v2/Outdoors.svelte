@@ -21,14 +21,18 @@
 
 	let { view, now, onopen }: { view: OutdoorsView; now: number; onopen: () => void } = $props();
 
-	// Its own chunk: the home page's first JS stays inside its budget (phone-js-budget).
-	let PathogenWatch = $state.raw<Component<{
-		measured: OutdoorsView['wastewater'];
-		now: number;
-	}> | null>(null);
+	// Their own chunks: the home page's first JS stays inside its budget (phone-js-budget).
+	type Card<T> = Component<{ measured: T; now: number }>;
+	let TrailDirt = $state.raw<Card<OutdoorsView['trails']> | null>(null);
+	let PathogenWatch = $state.raw<Card<OutdoorsView['wastewater']> | null>(null);
+	let trailsFailed = $state(false);
 	let pathogenFailed = $state(false);
 	onMount(() => {
 		let alive = true;
+		void import('./TrailDirt.svelte').then(
+			(m) => alive && (TrailDirt = m.default),
+			() => alive && (trailsFailed = true)
+		);
 		void import('./PathogenWatch.svelte').then(
 			(m) => alive && (PathogenWatch = m.default),
 			() => alive && (pathogenFailed = true)
@@ -454,6 +458,16 @@
 			</ul>
 		</article>
 	</div>
+
+	{#if TrailDirt}
+		<TrailDirt measured={view.trails} {now} />
+	{:else}
+		<article class="card" data-card="trails">
+			<p class="muted" data-text-role="body">
+				{trailsFailed ? 'Trail dirt unavailable' : 'Loading trail dirt…'}
+			</p>
+		</article>
+	{/if}
 
 	{#if PathogenWatch}
 		<PathogenWatch measured={view.wastewater} {now} />
