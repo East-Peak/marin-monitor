@@ -4,6 +4,13 @@ All notable changes to Marin Monitor are documented here.
 
 ---
 
+## 2026-12-19
+
+### Changed — Cost sheets: Vital Proteins collagen cites the shelf price
+
+- **Vital Proteins Collagen Peptides 19.3 oz $45 to $38.99** (vitalproteins.com, read 2026-12-19). $45 is the struck-through list price; $38.99 is the selling price, now dated like the Oatly line. Mill Valley uses 2 tubs a month, so its clean extras fall $12.02 a month. Larkspur and Ross do not cite this line and are unchanged. The owner has not yet ruled between shelf price and list price for this item.
+- Monthly burn: Mill Valley $27,148.00 to $27,135.98; Larkspur $42,598.23 and Ross $63,830.69 unchanged.
+
 ## 2026-12-07
 
 ### Fixed — Range Rover lease read December's offer

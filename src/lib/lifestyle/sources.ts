@@ -191,7 +191,10 @@ export const CITED = {
 	'vitalProteins.collagen': shelf(
 		'https://www.vitalproteins.com/products/vp-collagen-peptides',
 		'Vital Proteins Collagen Peptides, Unflavored, 19.3 oz tub (no 20 oz sold now), vitalproteins.com'
-	)(45, 'collagen tub, 19.3 oz'),
+	)(38.99, 'collagen tub, 19.3 oz', {
+		period: 'shelf price, 2026-12-19',
+		checkedAt: '2026-12-19'
+	}),
 	'manukaHealth.mgo263': shelf(
 		'https://us.manukahealth.com/products/original-mgo-263-manuka-honey-us',
 		'Manuka Health Original MGO 263+, 8.8 oz jar, us.manukahealth.com'

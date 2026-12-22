@@ -116,7 +116,7 @@ const APPROVED: Record<string, Record<string, number>> = {
 		'car.modelY.ins': 203.33,
 		'car.modelY.maint': 42,
 		'food.groceries': 1785.2,
-		'food.clean': 267.14,
+		'food.clean': 255.12,
 		'food.coffee': 260,
 		'food.dining': 750,
 		'kids.foundation': 266.67,
@@ -202,8 +202,8 @@ const TOTALS = {
 		personaOnly: 0.117
 	},
 	millvalley: {
-		burn: 27148,
-		breakEven: 547645,
+		burn: 27135.98,
+		breakEven: 547378,
 		within: 50,
 		personaOnly: 0.241
 	},
