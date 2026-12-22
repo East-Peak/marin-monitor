@@ -37,6 +37,11 @@
 	onMount(async () => {
 		// Dynamic import to avoid SSR issues with WebGL
 		const maplibregl = await import('maplibre-gl');
+		// MapLibre 6 cannot find its worker under a bundler on its own. Its guide says ?worker&url, but
+		// that minifies the shipped file a second time and Vite 6's esbuild drops a declaration ("e is
+		// not defined", blank map). The file has no imports, so ?url serves it exactly as shipped.
+		const { default: workerUrl } = await import('maplibre-gl/dist/maplibre-gl-worker.mjs?url');
+		maplibregl.setWorkerUrl(workerUrl);
 		const initialTheme = get(settings).theme;
 		currentMapStyle = getMapStyleUrl(initialTheme);
 
