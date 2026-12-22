@@ -254,13 +254,13 @@ describe('G0a health JSON (for the health indicator)', () => {
 		expect(fromHealthSource({ ...gas, status: 'reference', observedAt: null }).maxAgeMs).toBeNull();
 		const accepted = fromHealthSource({
 			...gas,
-			name: 'Strava Segments',
+			name: 'Gas Prices',
 			status: 'stale',
 			reason: 'older than 10d',
-			accepted: { reason: 'GS: waiting on Strava', expiresAt: '2026-12-31T23:59:59.000Z' }
+			accepted: { reason: 'GS: waiting on the publisher', expiresAt: '2026-12-31T23:59:59.000Z' }
 		});
 		expect(accepted.state).toBe('stale');
-		expect(accepted.detail).toBe('Known issue until Dec 31: GS: waiting on Strava');
+		expect(accepted.detail).toBe('Known issue until Dec 31: GS: waiting on the publisher');
 	});
 	it('a failing news feed (subsource) is unavailable and names its parent', () => {
 		expect(

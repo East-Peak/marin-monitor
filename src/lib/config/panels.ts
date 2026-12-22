@@ -2,8 +2,6 @@
  * Panel configuration — defines the dashboard panels for Marin Monitor
  */
 
-import { STRAVA_ENABLED } from './strava';
-
 export interface PanelConfig {
 	name: string;
 	priority: 1 | 2 | 3;
@@ -30,7 +28,6 @@ export type PanelId =
 	| 'narrative'
 	| 'satire'
 	| 'gas-prices'
-	| 'leaderboards'
 	| 'ev-charging'
 	| 'wastewater'
 	| 'airport-status'
@@ -86,11 +83,6 @@ export const PANELS: Record<PanelId, PanelConfig> = {
 		name: 'Cycling & Endurance',
 		priority: 3,
 		description: 'Race calendars, results, trail events, and local human-powered competition'
-	},
-	leaderboards: {
-		name: 'Leaderboards',
-		priority: 2,
-		description: 'Strava segment KOMs and course records for Marin'
 	},
 	shows: {
 		name: 'Shows & Events',
@@ -207,7 +199,6 @@ const CURATED_PANEL_ORDER: PanelId[] = [
 	'driveway',
 	'ev-charging',
 	'cycling',
-	'leaderboards',
 	'shows',
 	'prep',
 	'farm',
@@ -220,19 +211,7 @@ const CURATED_PANEL_ORDER: PanelId[] = [
 const registeredPanelIds = Object.keys(PANELS) as PanelId[];
 const registeredPanelSet = new Set<PanelId>(registeredPanelIds);
 
-/** Panels that exist only while Strava is on. */
-const STRAVA_PANEL_IDS: readonly PanelId[] = ['leaderboards'];
-
-function isActivePanel(id: PanelId, stravaEnabled: boolean): boolean {
-	return stravaEnabled || !STRAVA_PANEL_IDS.includes(id);
-}
-
-/** The default order, without the Strava panels while Strava is off. */
-export function defaultPanelOrder(stravaEnabled: boolean): PanelId[] {
-	return [
-		...CURATED_PANEL_ORDER.filter((id) => registeredPanelSet.has(id)),
-		...registeredPanelIds.filter((id) => !CURATED_PANEL_ORDER.includes(id))
-	].filter((id) => isActivePanel(id, stravaEnabled));
-}
-
-export const DEFAULT_PANEL_ORDER: PanelId[] = defaultPanelOrder(STRAVA_ENABLED);
+export const DEFAULT_PANEL_ORDER: PanelId[] = [
+	...CURATED_PANEL_ORDER.filter((id) => registeredPanelSet.has(id)),
+	...registeredPanelIds.filter((id) => !CURATED_PANEL_ORDER.includes(id))
+];

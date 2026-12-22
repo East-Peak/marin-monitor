@@ -17,9 +17,9 @@ const FRESH = {
 	maxAgeDays: 2,
 	observedAt: 'content'
 } as const;
-const STRAVA = {
-	name: 'Strava',
-	blobKey: 'strava.json',
+const LAGGING = {
+	name: 'Lagging',
+	blobKey: 'lagging.json',
 	cadence: 'weekly',
 	maxAgeDays: 10,
 	observedAt: 'content'
@@ -31,9 +31,9 @@ const found = (ts: string): Observation => ({
 	contentTimestamp: ts
 });
 const exception = (overrides: Partial<AcceptedException> = {}): AcceptedException => ({
-	name: 'Strava',
+	name: 'Lagging',
 	condition: 'stale',
-	reason: 'GS: waiting on Strava API policy answer',
+	reason: 'GS: waiting on the publisher',
 	approvedBy: 'Stuart Watson',
 	approvedAt: '2026-09-29T00:00:00.000Z',
 	expiresAt: '2026-12-31T23:59:59.000Z',
@@ -43,9 +43,9 @@ function inventory(
 	exceptions: AcceptedException[],
 	subsourceFailures: HealthInventory['subsourceFailures'] = []
 ): HealthInventory {
-	return { sources: [FRESH, STRAVA], subsourceFailures, exceptions };
+	return { sources: [FRESH, LAGGING], subsourceFailures, exceptions };
 }
-const observations = { Fresh: found(daysAgo(0)), Strava: found(daysAgo(120)) };
+const observations = { Fresh: found(daysAgo(0)), Lagging: found(daysAgo(120)) };
 const FAIRFAX = {
 	name: 'Fairfax Police',
 	parent: 'Police Logs',
@@ -56,10 +56,10 @@ const FAIRFAX = {
 describe('accepted exceptions', () => {
 	it('an active exception makes the report acceptable while the source stays factually stale', () => {
 		const report = evaluate(inventory([exception()]), observations, NOW);
-		const strava = report.sources.find((s) => s.name === 'Strava')!;
-		expect(strava.status).toBe('stale');
-		expect(strava.accepted).toEqual({
-			reason: 'GS: waiting on Strava API policy answer',
+		const lagging = report.sources.find((s) => s.name === 'Lagging')!;
+		expect(lagging.status).toBe('stale');
+		expect(lagging.accepted).toEqual({
+			reason: 'GS: waiting on the publisher',
 			expiresAt: '2026-12-31T23:59:59.000Z'
 		});
 		expect(report.status).toBe('degraded');
@@ -69,8 +69,8 @@ describe('accepted exceptions', () => {
 
 	it('covers only the accepted condition — a missing or unreadable blob still fails', () => {
 		for (const obs of [{ kind: 'missing' }, { kind: 'error' }] as Observation[]) {
-			const report = evaluate(inventory([exception()]), { ...observations, Strava: obs }, NOW);
-			expect(report.sources.find((s) => s.name === 'Strava')!.accepted).toBeUndefined();
+			const report = evaluate(inventory([exception()]), { ...observations, Lagging: obs }, NOW);
+			expect(report.sources.find((s) => s.name === 'Lagging')!.accepted).toBeUndefined();
 			expect(report.acceptable).toBe(false);
 		}
 	});
@@ -81,7 +81,7 @@ describe('accepted exceptions', () => {
 			observations,
 			NOW
 		);
-		expect(report.sources.find((s) => s.name === 'Strava')!.accepted).toBeUndefined();
+		expect(report.sources.find((s) => s.name === 'Lagging')!.accepted).toBeUndefined();
 		expect(report.acceptable).toBe(false);
 	});
 

@@ -1,7 +1,7 @@
 /**
  * Stable fragment links and the jump-navs (spec §8). A section target is
  * opened first, then focused, so keyboard and screen-reader users land inside
- * visible content; `#news`, `#cost`, `#strava` … are shareable landings.
+ * visible content; `#news`, `#cost` … are shareable landings.
  */
 import { tick } from 'svelte';
 import { sectionFromHash, type SectionId } from './section-prefs';

@@ -2,10 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 
 /**
  * Requests only the retired legacy layout made: browser RSS through /api/feeds, article and
- * geocode enrichment, Strava, and the NWS 7-day (non-hourly) forecast.
+ * geocode enrichment, and the NWS 7-day (non-hourly) forecast.
  */
 const LEGACY_ONLY =
-	/\/api\/(feeds|article|geocode)\b|\/api\/data\/strava|api\.weather\.gov\/gridpoints\/[A-Z]{3}\/\d+,\d+\/forecast(?:$|\?)/;
+	/\/api\/(feeds|article|geocode)\b|api\.weather\.gov\/gridpoints\/[A-Z]{3}\/\d+,\d+\/forecast(?:$|\?)/;
 
 /** Every URL that used to pick a layout, and one that never did. */
 const STALE_LAYOUT_URLS = ['/?layout=legacy', '/?layout=edit', '/?layout=v2', '/?layout=nonsense'];

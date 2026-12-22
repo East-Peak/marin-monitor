@@ -72,8 +72,7 @@
 		bindEmptyClick,
 		bindFireZoneClick,
 		bindLayerGroupClick,
-		bindTownSelectionClick,
-		clickHitsVisibleStravaFeature
+		bindTownSelectionClick
 	} from './map-interactions';
 
 	let boundaryData: GeoJSON.FeatureCollection | null = null;
@@ -304,7 +303,6 @@
 		bindEmptyClick(map, () => onEmptyClick?.());
 
 		bindLayerGroupClick(map, newsTriggerLayers, (e: MapLayerMouseEvent) => {
-			if (clickHitsVisibleStravaFeature(map, e)) return;
 			const id = e.features?.[0]?.properties?.id;
 			if (id && onPinClick) onPinClick(String(id));
 		});
@@ -313,7 +311,7 @@
 		bindStoryPlaceClick(map, (id) => onPinClick?.(id));
 
 		bindLayerGroupClick(map, landmarkTriggerLayers, (e: MapLayerMouseEvent) => {
-			if (clickHitsVisibleStravaFeature(map, e) || clickHitsStoryPlace(map, e)) return;
+			if (clickHitsStoryPlace(map, e)) return;
 			const feature = e.features?.[0];
 			const name = String(feature?.properties?.name ?? 'Landmark');
 			const type = String(feature?.properties?.type ?? 'reference point');
@@ -339,7 +337,6 @@
 		});
 
 		bindLayerGroupClick(map, trafficTriggerLayers, (e: MapLayerMouseEvent) => {
-			if (clickHitsVisibleStravaFeature(map, e)) return;
 			const feature = e.features?.[0];
 			const title = String(feature?.properties?.title ?? 'Traffic event');
 			const severity = String(feature?.properties?.severity ?? 'UNKNOWN');
@@ -355,7 +352,6 @@
 		});
 
 		bindLayerGroupClick(map, earthquakeTriggerLayers, (e: MapLayerMouseEvent) => {
-			if (clickHitsVisibleStravaFeature(map, e)) return;
 			const feature = e.features?.[0];
 			const title = String(feature?.properties?.title ?? 'Earthquake');
 			const magnitude = String(feature?.properties?.magnitude ?? '');
@@ -369,7 +365,6 @@
 		});
 
 		bindLayerGroupClick(map, gasTriggerLayers, (e: MapLayerMouseEvent) => {
-			if (clickHitsVisibleStravaFeature(map, e)) return;
 			const feature = e.features?.[0];
 			const name = String(feature?.properties?.name ?? 'Gas Station');
 			const price = String(feature?.properties?.price ?? '');
@@ -385,7 +380,6 @@
 		});
 
 		bindLayerGroupClick(map, evTriggerLayers, (e: MapLayerMouseEvent) => {
-			if (clickHitsVisibleStravaFeature(map, e)) return;
 			const feature = e.features?.[0];
 			const name = String(feature?.properties?.name ?? 'EV Station');
 			const network = String(feature?.properties?.network ?? '');
@@ -403,7 +397,6 @@
 		});
 
 		bindLayerGroupClick(map, coffeeTriggerLayers, (e: MapLayerMouseEvent) => {
-			if (clickHitsVisibleStravaFeature(map, e)) return;
 			const feature = e.features?.[0];
 			const name = String(feature?.properties?.name ?? 'Coffee Shop');
 			const price = String(feature?.properties?.price ?? '');
@@ -423,7 +416,6 @@
 		});
 
 		bindLayerGroupClick(map, fitnessTriggerLayers, (e: MapLayerMouseEvent) => {
-			if (clickHitsVisibleStravaFeature(map, e)) return;
 			const feature = e.features?.[0];
 			const name = String(feature?.properties?.name ?? 'Fitness Studio');
 			const price = String(feature?.properties?.price ?? '');
@@ -455,7 +447,6 @@
 		});
 
 		bindLayerGroupClick(map, fireIncidentTriggerLayers, (e: MapLayerMouseEvent) => {
-			if (clickHitsVisibleStravaFeature(map, e)) return;
 			const feature = e.features?.[0];
 			const name = String(feature?.properties?.name ?? 'Fire');
 			const acres = Number(feature?.properties?.acres ?? 0);
@@ -489,7 +480,6 @@
 			});
 
 		bindLayerGroupClick(map, airportTriggerLayers, (e: MapLayerMouseEvent) => {
-			if (clickHitsVisibleStravaFeature(map, e)) return;
 			const feature = e.features?.[0];
 			const code = String(feature?.properties?.code ?? '');
 			const name = String(feature?.properties?.name ?? 'Airport');

@@ -24,16 +24,8 @@ vi.mock('$env/dynamic/private', () => ({
 vi.mock('$lib/server/fetch-utils', () => ({
 	fetchWithTimeout: mockFetchWithTimeout
 }));
-// The Strava route is exercised as it behaves with Strava on; strava-mothball.test.ts
-// covers the switch.
-vi.mock('$lib/config/strava', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/config/strava')>()),
-	STRAVA_ENABLED: true
-}));
-
 const { GET: get311 } = await import('./311/+server');
 const { GET: getComposite } = await import('./composite/+server');
-const { GET: getStravaLeaderboards } = await import('./strava-leaderboards/+server');
 const { GET: getCappuccino } = await import('./cappuccino/+server');
 const { GET: getGroceryBasket } = await import('./grocery-basket/+server');
 const { GET: getActivity } = await import('./activity/+server');
@@ -155,56 +147,6 @@ describe('/api/data/composite', () => {
 		mockBlobFetchFail();
 		const response = await getComposite({} as any);
 		await expectStructured503(response, 'blob_fetch_failed');
-	});
-});
-
-// ── /api/data/strava-leaderboards ──────────────────────
-
-describe('/api/data/strava-leaderboards', () => {
-	const samplePayload = {
-		leaderboards: {
-			'hawk-hill': { segmentName: 'Hawk Hill', entries: [] }
-		},
-		lastUpdated: '2026-04-01T00:00:00Z'
-	};
-
-	it('returns blob data with cache headers on success', async () => {
-		mockBlobSuccess(samplePayload);
-
-		const response = await getStravaLeaderboards({} as any);
-
-		expect(response.status).toBe(200);
-		const data = await response.json();
-		expect(data).toEqual(samplePayload);
-
-		const cc = response.headers.get('Cache-Control');
-		expect(cc).toContain('s-maxage=300');
-		expect(cc).toContain('stale-while-revalidate=600');
-	});
-
-	it('returns 503 blob_unavailable when blob missing', async () => {
-		mockBlobMissing();
-		const response = await getStravaLeaderboards({} as any);
-		await expectStructured503(response, 'blob_unavailable');
-	});
-
-	it('returns 503 blob_fetch_failed when fetch returns non-OK', async () => {
-		mockBlobFetchFail();
-		const response = await getStravaLeaderboards({} as any);
-		await expectStructured503(response, 'blob_fetch_failed');
-	});
-
-	it('uses 15-second timeout for fetch', async () => {
-		mockBlobSuccess(samplePayload);
-		await getStravaLeaderboards({} as any);
-
-		expect(mockFetchWithTimeout).toHaveBeenCalledWith(
-			'https://blob.test/data.json',
-			expect.objectContaining({
-				headers: { Authorization: 'Bearer test-token' }
-			}),
-			15000
-		);
 	});
 });
 

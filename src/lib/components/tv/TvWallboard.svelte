@@ -10,7 +10,6 @@
 	import SafetyScreen from './screens/SafetyScreen.svelte';
 	import TvCameraClusterScreen from './screens/TvCameraClusterScreen.svelte';
 	import TvCommunityScreen from './screens/TvCommunityScreen.svelte';
-	import TvLeaderboardsScreen from './screens/TvLeaderboardsScreen.svelte';
 	import TvCompositeHero from './screens/TvCompositeHero.svelte';
 	import TvLifestyleHero from './screens/TvLifestyleHero.svelte';
 	import TvDailyLifeCard from './screens/TvDailyLifeCard.svelte';
@@ -21,7 +20,6 @@
 	import TvConditionsCard from './screens/TvConditionsCard.svelte';
 	import TvOutdoorsCard from './screens/TvOutdoorsCard.svelte';
 	import { preloadScreenFrames } from './camera-preload';
-	import { loadStravaData } from '$lib/stores/strava';
 	import { TV_SCREENS, TV_MAP_VIEWS, CURSOR_HIDE_MS, TV_REFRESH_INTERVAL_MS } from '$lib/config/tv';
 	import {
 		refresh,
@@ -570,14 +568,6 @@
 		}
 	}
 
-	async function loadStravaSafe(errors: string[]) {
-		try {
-			await loadStravaData();
-		} catch (err) {
-			errors.push(`strava: ${(err as Error).message}`);
-		}
-	}
-
 	/**
 	 * Apply a tagged FetchResult to TV state. On success, `setter(result.data)`
 	 * runs; on failure, previous state is preserved and the error is collected.
@@ -697,7 +687,6 @@
 				loadNews(errors),
 				loadWeather(errors),
 				loadFireIncidents(errors),
-				loadStravaSafe(errors),
 				loadIndexData(errors)
 			]);
 		} catch (error) {
@@ -862,8 +851,6 @@
 						<Tv311PhotoWall items={threeOneOneItems} active={carouselIdx === i} />
 					{:else if screen.id === 'community'}
 						<TvCommunityScreen active={carouselIdx === i} />
-					{:else if screen.id === 'leaderboards'}
-						<TvLeaderboardsScreen active={carouselIdx === i} />
 					{:else if screen.id === 'conditions'}
 						<TvConditionsCard
 							weather={regionWeather?.['county'] ?? null}

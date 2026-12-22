@@ -1,11 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { TV_SCREENS, CATEGORY_COLORS, tvScreens } from './tv';
+import { TV_SCREENS, CATEGORY_COLORS } from './tv';
 import type { TickerCategory } from './tv';
 
 describe('TV config', () => {
-	it('has 20 screens with Strava on, 19 with it off', () => {
-		expect(tvScreens(true)).toHaveLength(20);
-		expect(tvScreens(false)).toHaveLength(19);
+	it('has 19 screens', () => {
+		expect(TV_SCREENS).toHaveLength(19);
+	});
+
+	it('goes from Community straight to Conditions', () => {
+		const ids = TV_SCREENS.map((s) => s.id);
+		expect(ids[ids.indexOf('community') + 1]).toBe('conditions');
 	});
 
 	it('all screens have positive duration', () => {

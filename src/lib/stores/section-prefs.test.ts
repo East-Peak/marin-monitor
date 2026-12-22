@@ -77,11 +77,11 @@ describe('sectionPrefs store', () => {
 		const before = storage.snapshot();
 		const { sectionPrefs } = await import('./section-prefs');
 		sectionPrefs.setOpen('news', false);
-		sectionPrefs.setOpen('strava', true);
+		sectionPrefs.setOpen('events', true);
 		const after = storage.snapshot();
 		expect(v1Only(after)).toEqual(before);
 		expect(after.mm_sections_v2).toBe(
-			'{"version":3,"open":{"news":false,"strava":true},"layers":{}}'
+			'{"version":3,"open":{"news":false,"events":true},"layers":{}}'
 		);
 	});
 

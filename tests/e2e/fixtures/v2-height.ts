@@ -163,8 +163,7 @@ export async function phoneHeight(
 						outdoors: true,
 						news: true,
 						cost: true,
-						events: true,
-						strava: true
+						events: true
 					}
 				})
 			)
@@ -288,8 +287,8 @@ export async function phoneHeight(
 				.getByRole('slider', { name: /^Temperature/ })
 				.locator('[data-col-time]')
 		).toHaveCount(29);
-		// Every section really is open before the document is measured (Codex B2 #3); Strava
-		// renders only when enabled, so every toggle on the page is checked too.
+		// Every section really is open before the document is measured (Codex B2 #3), and
+		// every toggle on the page is checked too.
 		for (const id of ['getting-around', 'outdoors', 'news', 'cost', 'events'])
 			await expect(page.locator(`[data-section-toggle="${id}"]`), id).toHaveAttribute(
 				'aria-expanded',

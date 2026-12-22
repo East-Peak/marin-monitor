@@ -41,8 +41,7 @@ export const REFRESH_STAGES: StageConfig[] = [
 			'driveway',
 			'composite',
 			'satire',
-			'earthquakes',
-			'strava'
+			'earthquakes'
 		],
 		delayMs: 4000
 	}

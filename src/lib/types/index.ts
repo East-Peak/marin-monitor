@@ -210,18 +210,6 @@ export interface SettingsState {
 }
 
 export type {
-	StravaActivityType,
-	StravaSegment,
-	StravaRecordHolder,
-	StravaLeaderboardRow,
-	StravaLeaderboard,
-	StravaEvent,
-	StravaSegmentCatalog,
-	StravaEventLog,
-	StravaSeedSegment
-} from './strava';
-
-export type {
 	CoffeeSource,
 	CoffeeDrinkId,
 	CoffeeShop,

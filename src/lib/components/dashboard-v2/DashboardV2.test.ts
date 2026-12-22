@@ -31,14 +31,6 @@ const remockMap = () =>
 	vi.doMock('./V2Map.svelte', async () => ({
 		default: (await import('./__test__/MapStub.svelte')).default
 	}));
-// These tests pin the mothballed state; v2Sections(true) pins the Strava section.
-vi.mock('$lib/config/strava', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/config/strava')>()),
-	STRAVA_ENABLED: false
-}));
-
-const { loadStravaData } = vi.hoisted(() => ({ loadStravaData: vi.fn() }));
-vi.mock('$lib/stores/strava', () => ({ loadStravaData }));
 const controller = vi.hoisted(() => ({
 	seededEntries: (() => []) as (v: NewsSnapshotView) => unknown[],
 	start: vi.fn(async () => {}),
@@ -233,12 +225,6 @@ describe('DashboardV2 preview shell', () => {
 		expect(screen.queryByRole('link', { name: 'Old dashboard' })).toBeNull();
 	});
 
-	it('never starts the Strava loader', async () => {
-		render(DashboardV2);
-		await new Promise((resolve) => setTimeout(resolve, 0));
-		expect(loadStravaData).not.toHaveBeenCalled();
-	});
-
 	it('puts the ⚙ settings menu in the v2 header', () => {
 		render(DashboardV2);
 		expect(screen.getByRole('button', { name: 'Dashboard settings' })).toBeTruthy();
@@ -289,13 +275,6 @@ describe('DashboardV2 preview shell', () => {
 		const quiet = render(DashboardV2);
 		await tick();
 		expect(order(quiet.container)).toEqual(['cost', 'news', 'events']);
-	});
-
-	it('shows nothing of Strava while it is mothballed', async () => {
-		const { container } = render(DashboardV2);
-		await tick();
-		expect(container.querySelector('[data-section="strava"]')).toBeNull();
-		expect(container.textContent).not.toMatch(/strava|segment leaderboard/i);
 	});
 
 	it('tablet (900): every section toggle is a real disclosure button', async () => {

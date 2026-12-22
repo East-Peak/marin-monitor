@@ -36,6 +36,11 @@ describe('openAndFocus (spec §8)', () => {
 		expect(await openAndFocus('', () => {})).toBe(false);
 		expect(await openAndFocus('#nope', () => {})).toBe(false);
 	});
+	it('an old link to the removed #strava section opens nothing and does not break', async () => {
+		const opened: string[] = [];
+		expect(await openAndFocus('#strava', (id) => opened.push(id))).toBe(false);
+		expect(opened).toEqual([]);
+	});
 	it('the jump targets are Top · Map · News · Sections', () => {
 		expect(JUMP_TARGETS.map((t) => t.label)).toEqual(['Top', 'Map', 'News', 'Sections']);
 	});

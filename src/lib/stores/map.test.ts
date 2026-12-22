@@ -9,7 +9,6 @@ import {
 	selectedTown,
 	activeLayers,
 	hoveredTown,
-	showSegments,
 	showTrafficCongestion,
 	showTrafficEvents,
 	LAYER_TO_CATEGORY,
@@ -43,10 +42,6 @@ describe('mapStore', () => {
 
 		it('starts with no hovered town', () => {
 			expect(get(hoveredTown)).toBeNull();
-		});
-
-		it('starts with segments visible', () => {
-			expect(get(showSegments)).toBe(true);
 		});
 
 		it('starts with traffic congestion visible', () => {

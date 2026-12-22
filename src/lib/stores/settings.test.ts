@@ -83,6 +83,19 @@ describe('Settings Store', () => {
 		expect(get(enabledPanels)).not.toContain('outdoors');
 	});
 
+	it('ignores a saved leaderboards panel, which no longer exists', async () => {
+		localStorage.setItem('mm_panels', JSON.stringify({ leaderboards: true }));
+		localStorage.setItem('mm_panelOrder', JSON.stringify(['leaderboards', 'map']));
+
+		const { settings, enabledPanels } = await import('./settings');
+
+		expect(get(settings).order[0]).toBe('map');
+		expect(get(settings).order).not.toContain('leaderboards');
+		expect(get(enabledPanels)).not.toContain('leaderboards');
+		const { order } = get(settings);
+		expect(order[order.indexOf('cycling') + 1]).toBe('shows');
+	});
+
 	it('should update panel order', async () => {
 		const { settings } = await import('./settings');
 

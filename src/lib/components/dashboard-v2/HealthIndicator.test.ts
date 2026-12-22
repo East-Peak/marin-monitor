@@ -17,12 +17,12 @@ const REPORT: HealthReportJson = {
 			observedAt: '2026-09-09T15:00:00.000Z'
 		},
 		{
-			name: 'Strava Events',
+			name: 'Gas Prices',
 			status: 'stale',
 			reason: 'older than 2d',
 			maxAgeDays: 2,
 			observedAt: null,
-			accepted: { reason: 'GS: waiting on Strava', expiresAt: '2026-12-31T23:59:59.000Z' }
+			accepted: { reason: 'GS: waiting on the publisher', expiresAt: '2026-12-31T23:59:59.000Z' }
 		}
 	],
 	subsources: []
@@ -49,7 +49,7 @@ describe('HealthIndicator', () => {
 		expect(dialog.textContent).toContain('Known issue until Dec 31');
 		// The evaluator's reason and a maintainer's note are diagnostics: /api/health only (rule 7).
 		expect(dialog.textContent).not.toContain('older than 10d');
-		expect(dialog.textContent).not.toContain('GS: waiting on Strava');
+		expect(dialog.textContent).not.toContain('GS: waiting on the publisher');
 		await fireEvent.keyDown(dialog, { key: 'Escape' });
 		expect(screen.queryByRole('dialog')).toBeNull();
 	});
