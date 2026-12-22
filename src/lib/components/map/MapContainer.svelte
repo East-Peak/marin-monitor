@@ -62,11 +62,13 @@
 
 		map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
+		let styled = false;
+		map.once('style.load', () => (styled = true));
 		map.on('error', ({ error }) => {
 			// Listening replaces MapLibre's own console report.
 			console.error(error);
-			// No style yet: it is the style that failed, not a tile, a sprite or a later theme.
-			if (!map?.getStyle()) onfail?.();
+			// Before the first style is in, it is the style that failed: not a tile or a later theme.
+			if (!styled) onfail?.();
 		});
 
 		map.on('load', () => {

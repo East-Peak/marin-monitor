@@ -202,6 +202,13 @@ for (const { failure, breakMap } of [
 		breakMap: (page: Page) => page.route(CARTO_STYLE, (r) => r.abort('failed'))
 	},
 	{
+		failure: 'the basemap style breaks partway',
+		breakMap: (page: Page) =>
+			page.route(CARTO_STYLE, (r) =>
+				json(r, { version: 8, sources: { odd: { type: 'not-a-source' } }, layers: [] })
+			)
+	},
+	{
 		failure: 'the browser has no WebGL2',
 		breakMap: (page: Page) =>
 			page.addInitScript(() => {
