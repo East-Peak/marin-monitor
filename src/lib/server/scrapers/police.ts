@@ -4,6 +4,7 @@
  * Mill Valley now uses plain fetch() POST instead of Playwright page.evaluate().
  */
 import type { NewsItem } from '$lib/types';
+import { parsePacificWallTime } from '$lib/dashboard/pacific-time';
 import { fetchWithTimeout } from '$lib/server/fetch-utils';
 import { FAIRFAX_DOCS_URL, POLICE_USER_AGENT } from '$lib/config/police.shared.js';
 import {
@@ -12,8 +13,10 @@ import {
 	slugify,
 	normalizeWhitespace,
 	decodeEntities,
-	parseHtml
+	parseHtml,
+	fetchLastModified
 } from './shared';
+import { printedInstant } from './pacific-dates';
 
 const MILL_VALLEY_DOC_ENDPOINT =
 	'https://www.cityofmillvalley.gov/Admin/DocumentCenter/Home/Document_AjaxBinding?renderMode=0&loadSource=7';
@@ -78,24 +81,13 @@ function formatPeriod(raw: string): string {
 function parseMonthYear(raw: string): string | null {
 	const match = raw.match(new RegExp(`\\b(${MONTH_NAMES})\\s+(\\d{4})\\b`, 'i'));
 	if (!match) return null;
-	return new Date(`${match[1]} 15, ${match[2]} 12:00:00 PST`).toISOString();
+	return printedInstant(`${match[1]} 15, ${match[2]}`)?.toISOString() ?? null;
 }
 
-async function resolveDocumentDate(
-	link: string,
-	fallback: string | null = null
-): Promise<string | null> {
-	try {
-		const response = await fetchWithTimeout(link, { method: 'HEAD', redirect: 'follow' }, 8000);
-		const header = response.headers.get('last-modified') || response.headers.get('date');
-		if (header) {
-			const timestamp = new Date(header).getTime();
-			if (Number.isFinite(timestamp)) return new Date(timestamp).toISOString();
-		}
-	} catch {
-		// fall through
-	}
-	return fallback;
+/** Police logs are listed for RECENT_DAYS, so one we can't date can't be listed: say which. */
+function undated(what: string): null {
+	console.warn(`[police-logs] no date for ${what}`);
+	return null;
 }
 
 function appendLocation(item: NewsItem, town?: string, townSlug?: string): NewsItem {
@@ -221,20 +213,23 @@ async function fetchFairfaxLogs(): Promise<NewsItem[]> {
 	}>;
 
 	return docs
-		.map((doc) =>
-			buildDocumentItem({
+		.map((doc) => {
+			// WordPress gives the site's own wall time, with no zone.
+			const posted = parsePacificWallTime(doc.date.slice(0, 16));
+			if (posted === null) return undated(`Fairfax log ${doc.id}`);
+			return buildDocumentItem({
 				id: `fairfax-police-log-${doc.id}`,
 				title: `Weekly police log · ${formatPeriod(doc.title?.rendered ?? 'Fairfax')}`,
 				link: doc.meta?.document || doc.link,
-				pubDate: doc.date,
+				pubDate: new Date(posted).toISOString(),
 				source: 'Fairfax Police Log',
 				town: 'Fairfax',
 				townSlug: 'fairfax',
 				description:
 					'Official Fairfax police press log PDF. Weekly report; incident-level extraction is not yet available in the dashboard.',
 				topics: ['crime', 'police-log', 'weekly-report']
-			})
-		)
+			});
+		})
 		.filter((item): item is NewsItem => item !== null);
 }
 
@@ -280,7 +275,8 @@ async function fetchMillValleyLogs(): Promise<NewsItem[]> {
 	return (docs.Documents || [])
 		.filter((doc) => /calls for service/i.test(doc.DisplayName || ''))
 		.map((doc) => {
-			const pubDate = new Date(`${doc.LastModifiedDateString} 12:00:00 PST`).toISOString();
+			const pubDate = printedInstant(doc.LastModifiedDateString ?? '')?.toISOString();
+			if (!pubDate) return undated(`Mill Valley document ${doc.ID}`);
 			return buildDocumentItem({
 				id: `mill-valley-police-log-${doc.ID}`,
 				title: `Weekly calls for service · ${formatPeriod(doc.DisplayName || 'Mill Valley')}`,
@@ -318,8 +314,8 @@ async function fetchRossStats(): Promise<NewsItem[]> {
 		matches.map(async ([, link, rawTitle]) => {
 			const title = stripHtml(rawTitle);
 			const fallbackDate = parseMonthYear(title);
-			const pubDate = await resolveDocumentDate(link, fallbackDate);
-			if (!pubDate) return null;
+			const pubDate = (await fetchLastModified(link)) ?? fallbackDate;
+			if (!pubDate) return undated(link);
 
 			return buildDocumentItem({
 				id: `ross-police-stats-${slugify(title)}`,
@@ -382,7 +378,7 @@ async function fetchTiburonPoliceNews(): Promise<NewsItem[]> {
 				/<div class="article-content fr-view">([\s\S]*?)<!-- Article Footer \/ Related News -->/i
 			);
 
-			const pubDate = dateMatch ? new Date(`${dateMatch[1]} 12:00:00 PST`).toISOString() : null;
+			const pubDate = dateMatch && printedInstant(dateMatch[1])?.toISOString();
 			const content = stripHtml(contentMatch?.[1] || '');
 			if (!pubDate || !TIBURON_BODY_HINTS.test(`${title} ${content}`)) return null;
 

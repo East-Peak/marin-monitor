@@ -4,12 +4,13 @@
  * Stage 2: Title-based dedupe for recurring events (keeps next upcoming).
  */
 import type { NewsItem } from '$lib/types';
+import { compareByTimestamp, compareSoonest } from '$lib/news/order';
 
 export function dedupeItems(collected: NewsItem[], now: number): NewsItem[] {
 	// Stage 1: Link-based dedupe
 	const linkDeduped: NewsItem[] = [];
 	const seenLinks = new Set<string>();
-	for (const item of collected.filter(Boolean).sort((a, b) => b.timestamp - a.timestamp)) {
+	for (const item of collected.filter(Boolean).sort(compareByTimestamp)) {
 		const normalizedLink = item.link.replace(/-\d+(\/|$)/, '$1');
 		const key = `${item.category}:${normalizedLink}`;
 		if (seenLinks.has(key)) continue;
@@ -35,11 +36,12 @@ export function dedupeItems(collected: NewsItem[], now: number): NewsItem[] {
 			deduped.push(group[0]);
 			continue;
 		}
-		group.sort((a, b) => a.timestamp - b.timestamp);
+		group.sort(compareSoonest);
 		const nextUpcoming = group.find((item) => item.timestamp >= now);
-		deduped.push(nextUpcoming || group[group.length - 1]);
+		const latest = group.filter((item) => Number.isFinite(item.timestamp)).at(-1);
+		deduped.push(nextUpcoming ?? latest ?? group[0]);
 	}
 
-	deduped.sort((a, b) => b.timestamp - a.timestamp);
+	deduped.sort(compareByTimestamp);
 	return deduped;
 }

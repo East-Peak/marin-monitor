@@ -4,6 +4,7 @@
  * JSON-LD event pages (Dance Palace, JCC, Tourist Club), and show hub pages.
  */
 import type { NewsItem } from '$lib/types';
+import { compareSoonest } from '$lib/news/order';
 import { stripHtml, safeFetch } from '../shared';
 import type { SourceConfig } from './types';
 import { buildItem } from './helpers';
@@ -184,7 +185,7 @@ export async function parseMacsEvents(now: number): Promise<NewsItem[]> {
 			)
 		)
 		.filter((item): item is NewsItem => item !== null)
-		.sort((a, b) => a.timestamp - b.timestamp)
+		.sort(compareSoonest)
 		.slice(0, 10);
 }
 

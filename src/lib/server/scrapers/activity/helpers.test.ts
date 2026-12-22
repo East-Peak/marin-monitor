@@ -69,29 +69,24 @@ describe('inferLikelyCalendarYear', () => {
 	});
 
 	it('returns next year for a date far in the past', () => {
-		// "January 1" when now is July 15 -- more than ANNUAL_EVENT_STALENESS_DAYS ago
+		// "January 1" when now is July 15 -- so next January is nearer
 		expect(inferLikelyCalendarYear('January 1', JUL_15_2026)).toBe(2027);
 	});
 
-	it('returns next year for unparseable date text (NaN probe falls below staleness threshold)', () => {
-		// When the date can't be parsed, probe.getTime() is NaN, so Number.isFinite
-		// returns false early and we get currentYear back. But "not-a-date, 2026"
-		// actually parses as Jan 1 2026, which IS stale by July, so -> 2027.
-		expect(inferLikelyCalendarYear('not-a-date', JUL_15_2026)).toBe(2027);
+	it('returns the current year for text with no date in it', () => {
+		expect(inferLikelyCalendarYear('not-a-date', JUL_15_2026)).toBe(2026);
 	});
 });
 
 describe('resolveAnnualMonthDay', () => {
 	it('resolves a valid date with year inferred', () => {
-		const result = resolveAnnualMonthDay('Mar 14', MAR_01_2026, '08:00:00 PST');
-		expect(result).toBeInstanceOf(Date);
-		expect(result!.getFullYear()).toBe(2026);
+		expect(resolveAnnualMonthDay('Mar 14', MAR_01_2026, '08:00')?.toISOString()).toBe(
+			'2026-03-14T15:00:00.000Z'
+		);
 	});
 
-	it('resolves garbage input that JS Date constructor can parse', () => {
-		// "not-valid, 2026 08:00:00 PST" parses as a valid date in JS
-		const result = resolveAnnualMonthDay('not-valid', MAR_01_2026, '08:00:00 PST');
-		expect(result).toBeInstanceOf(Date);
+	it('resolves nothing from text with no date in it', () => {
+		expect(resolveAnnualMonthDay('not-valid', MAR_01_2026, '08:00')).toBeNull();
 	});
 });
 

@@ -60,6 +60,15 @@ export function pacificMidnightAfter(ms: number): number {
 	return parsePacificWallTime(`${nextDate(pacificDate(ms))}T00:00`) as number;
 }
 
+/**
+ * The instant a `YYYY-MM-DD` Pacific day is over: the midnight after it, itself not part of the
+ * day. NaN when it is no such day.
+ */
+export function pacificDayEnd(date: string): number {
+	const start = parsePacificWallTime(`${date}T00:00`);
+	return start === null ? NaN : pacificMidnightAfter(start);
+}
+
 /** A Pacific calendar day, e.g. "Jun 14". */
 export function pacificDay(ms: number): string {
 	return plain(DAY.format(ms));

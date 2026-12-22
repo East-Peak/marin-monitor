@@ -75,6 +75,36 @@ describe('an offer past its end, between runs (Codex R2 P1)', () => {
 		expect(read.burnMonthly).toBeCloseTo(stored.burnMonthly - lease(stored).monthly!, 6);
 	});
 
+	it('runs to midnight in Marin, not 4 PM', () => {
+		const at = (iso: string) => lease(withOfferEnds([stored], SHEETS, new Date(iso))[0]);
+		expect(at('2026-11-03T07:59:59.999Z').availability).toBe('ok');
+		expect(at('2026-11-03T08:00:00.000Z').availability).toBe('unavailable');
+	});
+
+	it('still reads the lines whose cited rates have ended stale', () => {
+		const yearEnd = { ...offer, validUntil: '2026-12-31' };
+		const december = priceSheet(
+			ross,
+			{
+				...reads,
+				'rangeRover.lease': ok(999, yearEnd),
+				'rangeRover.dueAtSigning': ok(8995, yearEnd)
+			} as LiveReads,
+			RUN
+		);
+		const [read] = withOfferEnds([december], SHEETS, new Date('2027-01-02T20:00:00.000Z'));
+		expect(lease(read).availability).toBe('unavailable');
+		const stale = read.lines.filter((l) => l.availability === 'stale').map((l) => l.id);
+		expect(stale).toEqual(
+			expect.arrayContaining([
+				'ross.car.rangeRover.reg',
+				'ross.help.gardener',
+				'ross.help.housekeeper',
+				'ross.help.manager'
+			])
+		);
+	});
+
 	it('still drops the lease when the stored budget predates the sheet in code', () => {
 		const older = { ...stored, sheetVersion: 'an older sheet' };
 		const [read] = withOfferEnds([older], SHEETS, new Date('2026-11-03T08:00:00.000Z'));
@@ -96,14 +126,14 @@ describe('a cached page never outlives an offer (Codex)', () => {
 	});
 
 	it('caps freshness and staleness at the offer’s end', () => {
-		// 2026-11-02T23:59:59.999Z is the offer's last instant: 1,200 s after this.
-		const near = new Date('2026-11-02T23:40:00.000Z');
+		// The offer ends at midnight in Marin, 2026-11-03T08:00Z: 1,200 s after this.
+		const near = new Date('2026-11-03T07:40:00.000Z');
 		expect(offerCacheControl([stored], near, 600, 3600)).toBe(
-			'public, s-maxage=600, stale-while-revalidate=599'
+			'public, s-maxage=600, stale-while-revalidate=600'
 		);
-		const nearer = new Date('2026-11-02T23:55:00.000Z');
+		const nearer = new Date('2026-11-03T07:55:00.000Z');
 		expect(offerCacheControl([stored], nearer, 600, 3600)).toBe(
-			'public, s-maxage=299, stale-while-revalidate=0'
+			'public, s-maxage=300, stale-while-revalidate=0'
 		);
 	});
 });

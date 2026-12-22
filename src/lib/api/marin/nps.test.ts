@@ -14,6 +14,7 @@ vi.mock('$lib/config/api', () => ({
 	logger: { log: vi.fn(), warn: vi.fn(), error: vi.fn() }
 }));
 
+import { isActiveAlert } from '$lib/news/alert-status';
 import { fetchNpsAlerts } from './nps';
 import { fetchWithTimeout } from './fetch-helpers';
 
@@ -129,6 +130,15 @@ describe('fetchNpsAlerts', () => {
 		const result = await fetchNpsAlerts();
 
 		expect(result[0].timestamp).toBe(new Date('2024-03-01T12:00:00Z').getTime());
+	});
+
+	it('an alert with no readable date is undated, still listed and still live', async () => {
+		mockFetch.mockResolvedValueOnce(
+			makeResponse([{ ...validAlerts[0], category: 'Danger', lastIndexedDate: '' }])
+		);
+		const [alert] = await fetchNpsAlerts();
+		expect(alert.timestamp).toBeNaN();
+		expect(isActiveAlert(alert, Date.now())).toBe(true);
 	});
 
 	it('returns empty array on HTTP error', async () => {

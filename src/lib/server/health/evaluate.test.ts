@@ -114,6 +114,14 @@ describe('evaluate', () => {
 			status: 'stale',
 			reason: 'offer ended 2026-09-27'
 		});
+		// It ends at midnight in Marin, not 4 PM.
+		const at = (iso: string) => {
+			const now = new Date(iso);
+			const day = { ...read('2026-09-27'), uploadedAt: iso, contentTimestamp: iso };
+			return status(day as Observation, now)?.status;
+		};
+		expect(at('2026-09-28T06:59:59.999Z')).toBe('ok');
+		expect(at('2026-09-28T07:00:00.000Z')).toBe('stale');
 		expect(status(read(undefined))).toMatchObject({ status: 'unknown', reason: 'no offer end' });
 	});
 

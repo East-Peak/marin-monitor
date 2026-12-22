@@ -3,17 +3,23 @@
  * All functions are pure (no I/O) and independently testable.
  */
 import type { NewsItem } from '$lib/types';
+import { PACIFIC, pacificDate } from '$lib/dashboard/pacific-time';
 import { stripHtml, excerpt, slugify, toIsoDate } from '../shared';
+import { pacificAt, printedDate } from '../pacific-dates';
 import type { BuildItemParams } from './types';
 
 export const MAX_PAST_DAYS = 300;
 export const MAX_FUTURE_DAYS = 400;
-export const ANNUAL_EVENT_STALENESS_DAYS = 180;
+
+/** The Pacific calendar year and month (1 to 12) at `now`. */
+function pacificYearMonth(now: number): { year: number; month: number } {
+	const [year, month] = pacificDate(now).split('-').map(Number);
+	return { year, month };
+}
 
 export function getPacificsSeasonYear(now: number): number {
-	const current = new Date(now);
-	const year = current.getFullYear();
-	return current.getMonth() >= 9 ? year + 1 : year;
+	const { year, month } = pacificYearMonth(now);
+	return month >= 10 ? year + 1 : year;
 }
 
 export function buildPacificsScheduleUrl(now: number): string {
@@ -21,32 +27,31 @@ export function buildPacificsScheduleUrl(now: number): string {
 }
 
 export function inferSeasonSpanningYear(month: number, now: number): number {
-	const current = new Date(now);
-	const currentYear = current.getFullYear();
-	const currentMonth = current.getMonth();
-	if (month >= 8) {
-		return currentMonth < 6 ? currentYear - 1 : currentYear;
-	}
-	return currentMonth >= 8 ? currentYear + 1 : currentYear;
+	const { year, month: current } = pacificYearMonth(now);
+	if (month >= 8) return current < 7 ? year - 1 : year;
+	return current >= 9 ? year + 1 : year;
 }
 
+/**
+ * The year of a date printed without one: last, this or next year, whichever puts it nearest to
+ * `now`. "Dec 28" read on January 2 was last week; an annual race rolls to its next date about
+ * half a year after the last.
+ */
 export function inferLikelyCalendarYear(dateText: string, now: number): number {
-	const currentYear = new Date(now).getFullYear();
-	const probe = new Date(`${dateText}, ${currentYear} 12:00:00 PST`);
-	if (!Number.isFinite(probe.getTime())) return currentYear;
-	return probe.getTime() < now - ANNUAL_EVENT_STALENESS_DAYS * 24 * 60 * 60 * 1000
-		? currentYear + 1
-		: currentYear;
+	const { year } = pacificYearMonth(now);
+	const date = printedDate(dateText);
+	if (!date) return year;
+	const distance = (y: number) => {
+		const at = pacificAt(y, date.month, date.day);
+		return at ? Math.abs(at.getTime() - now) : Infinity;
+	};
+	return [year, year + 1, year - 1].reduce((best, y) => (distance(y) < distance(best) ? y : best));
 }
 
-export function resolveAnnualMonthDay(
-	dateText: string,
-	now: number,
-	timeSuffix: string
-): Date | null {
-	const year = inferLikelyCalendarYear(dateText, now);
-	const resolved = new Date(`${dateText}, ${year} ${timeSuffix}`);
-	return Number.isFinite(resolved.getTime()) ? resolved : null;
+/** A printed month and day at a Pacific `time` (HH:MM), in the year nearest to `now`. */
+export function resolveAnnualMonthDay(dateText: string, now: number, time: string): Date | null {
+	const date = printedDate(dateText);
+	return date && pacificAt(inferLikelyCalendarYear(dateText, now), date.month, date.day, time);
 }
 
 export function buildItem(params: BuildItemParams, now: number): NewsItem | null {
@@ -71,9 +76,8 @@ export function buildItem(params: BuildItemParams, now: number): NewsItem | null
 	} = params;
 
 	const iso = toIsoDate(pubDate);
-	const timestamp = new Date(iso).getTime();
-	if (!Number.isFinite(timestamp)) return null;
-
+	// Undated: kept, listed after everything dated (compareByTimestamp), and shown as "undated".
+	const timestamp = iso === null ? NaN : Date.parse(iso);
 	const deltaDays = (timestamp - now) / (1000 * 60 * 60 * 24);
 	if (deltaDays < -MAX_PAST_DAYS || deltaDays > MAX_FUTURE_DAYS) return null;
 
@@ -82,7 +86,7 @@ export function buildItem(params: BuildItemParams, now: number): NewsItem | null
 		id: `${category}:${slugify(source)}:${slugify(title)}:${slugify(link)}`,
 		title,
 		link,
-		pubDate: iso,
+		...(iso === null ? {} : { pubDate: iso }),
 		timestamp,
 		description: description ? excerpt(description) : undefined,
 		content: content ? stripHtml(content) : undefined,
@@ -130,7 +134,12 @@ export function buildEventTitle(
 		const d = new Date(dateInput as string);
 		if (Number.isFinite(d.getTime())) {
 			parts.push(
-				d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+				d.toLocaleDateString('en-US', {
+					timeZone: PACIFIC,
+					month: 'short',
+					day: 'numeric',
+					year: 'numeric'
+				})
 			);
 		}
 	}
@@ -153,11 +162,18 @@ export function inferTownFromText(text: string): { town?: string; townSlug?: str
 	return {};
 }
 
+/** The Dipsea: 7:30 AM on the second Sunday in June. */
 export function getDipseaRaceDate(year: number): Date {
-	// Dipsea is always the second Sunday in June
-	const june1 = new Date(year, 5, 1); // June 1
-	const dayOfWeek = june1.getDay(); // 0 = Sunday
-	const daysToSunday = dayOfWeek === 0 ? 0 : 7 - dayOfWeek;
-	const secondSunday = 1 + daysToSunday + 7;
-	return new Date(year, 5, secondSunday, 7, 30, 0); // 7:30 AM start
+	const june1 = new Date(Date.UTC(year, 5, 1)).getUTCDay(); // 0 = Sunday
+	return pacificAt(year, 6, 8 + ((7 - june1) % 7), '07:30') as Date;
+}
+
+/** A race's day as its title shows it, e.g. "Wed, Apr 7". */
+export function raceDay(date: Date): string {
+	return date.toLocaleDateString('en-US', {
+		timeZone: PACIFIC,
+		weekday: 'short',
+		month: 'short',
+		day: 'numeric'
+	});
 }

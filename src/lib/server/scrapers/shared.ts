@@ -24,12 +24,11 @@ export function slugify(raw = ''): string {
 		.replace(/(^-|-$)/g, '');
 }
 
-export function toIsoDate(dateInput: unknown): string {
-	if (!dateInput) return new Date().toISOString();
+/** The instant a source gives, or null when it gives none we can read: never the time we asked. */
+export function toIsoDate(dateInput: unknown): string | null {
+	if (!dateInput) return null;
 	if (dateInput instanceof Date) {
-		return Number.isFinite(dateInput.getTime())
-			? dateInput.toISOString()
-			: new Date().toISOString();
+		return Number.isFinite(dateInput.getTime()) ? dateInput.toISOString() : null;
 	}
 
 	const cleaned = String(dateInput)
@@ -37,7 +36,7 @@ export function toIsoDate(dateInput: unknown): string {
 		.replace(/\s+/g, ' ')
 		.trim();
 	const date = new Date(cleaned);
-	return Number.isFinite(date.getTime()) ? date.toISOString() : new Date().toISOString();
+	return Number.isFinite(date.getTime()) ? date.toISOString() : null;
 }
 
 export async function safeFetch(url: string, timeoutMs = 15000): Promise<string> {
@@ -55,7 +54,8 @@ export async function safeFetch(url: string, timeoutMs = 15000): Promise<string>
 	return await response.text();
 }
 
-export async function fetchLastModified(url: string): Promise<string> {
+/** When the page says it last changed, or null. Its `Date` header is only when we asked. */
+export async function fetchLastModified(url: string): Promise<string | null> {
 	try {
 		const response = await fetchWithTimeout(
 			url,
@@ -65,15 +65,10 @@ export async function fetchLastModified(url: string): Promise<string> {
 			},
 			10000
 		);
-		const header = response.headers.get('last-modified') || response.headers.get('date');
-		if (header) {
-			const timestamp = new Date(header).getTime();
-			if (Number.isFinite(timestamp)) return new Date(timestamp).toISOString();
-		}
+		return toIsoDate(response.headers.get('last-modified'));
 	} catch {
-		// fall through
+		return null;
 	}
-	return new Date().toISOString();
 }
 
 export function parseXml(xml: string): Document {

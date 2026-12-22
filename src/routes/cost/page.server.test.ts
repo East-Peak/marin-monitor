@@ -153,7 +153,7 @@ describe('/cost', () => {
 	it('limits the cache to the first offer ending in any displayed budget', async () => {
 		on(endingOffer);
 		vi.useFakeTimers({ toFake: ['Date'] });
-		vi.setSystemTime(new Date('2026-10-20T23:55:00.000Z'));
+		vi.setSystemTime(new Date('2026-10-21T06:55:00.000Z'));
 		const { ev, headers } = event();
 		await load(ev);
 		// About five minutes are left of Ross's offer: never cached past it.

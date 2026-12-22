@@ -8,6 +8,7 @@
  * declared `reference` data. Anything we cannot vouch for — a missing, malformed
  * or future timestamp, an unreadable blob — is `unknown`, never `ok`.
  */
+import { pacificDayEnd } from '$lib/dashboard/pacific-time';
 
 export type Cadence = 'daily' | 'weekly' | 'monthly';
 export type SourceStatus = 'ok' | 'stale' | 'unavailable' | 'reference' | 'unknown';
@@ -172,14 +173,11 @@ function evaluateSource(
 		return result('stale', `older than ${policy.maxAgeDays}d`, observedAt, ageDays);
 	}
 	if (policy.offer) {
-		const end =
-			typeof observation.validUntil === 'string' &&
-			/^\d{4}-\d{2}-\d{2}$/.test(observation.validUntil)
-				? Date.parse(`${observation.validUntil}T23:59:59.999Z`)
-				: NaN;
+		const { validUntil } = observation;
+		const end = typeof validUntil === 'string' ? pacificDayEnd(validUntil) : NaN;
 		if (!Number.isFinite(end)) return result('unknown', 'no offer end', observedAt, ageDays);
-		if (now.getTime() > end) {
-			return result('stale', `offer ended ${observation.validUntil}`, observedAt, ageDays);
+		if (now.getTime() >= end) {
+			return result('stale', `offer ended ${validUntil}`, observedAt, ageDays);
 		}
 	}
 	return result('ok', null, observedAt, ageDays);
