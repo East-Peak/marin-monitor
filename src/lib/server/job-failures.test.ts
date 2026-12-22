@@ -54,12 +54,12 @@ describe('the failed-job list', () => {
 		expect(await alerts()).toEqual([true]);
 	});
 
-	it('still records a failure when the earlier record cannot be read', async () => {
-		await fail('housing', 4);
-		store.breakReads('job-failures/housing.json', 'not JSON');
-		await fail('housing', 11);
-		expect(JSON.parse(store.files.get('job-failures/housing.json')!)).toEqual({
-			failures: 1,
+	it('alerts at once when the earlier count cannot be read, rather than starting it over', async () => {
+		await fail('gas-prices', 4);
+		store.breakReads('job-failures/gas-prices.json', 'download is a 503');
+		await fail('gas-prices', 11);
+		expect(JSON.parse(store.files.get('job-failures/gas-prices.json')!)).toEqual({
+			failures: 3,
 			since: at(11).toISOString(),
 			last: at(11).toISOString()
 		});

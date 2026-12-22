@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const env = vi.hoisted(() => ({}) as Record<string, string>);
@@ -33,7 +34,9 @@ describe('reportJobRun', () => {
 	it.each([
 		['another page', '/api/health', 500],
 		['a cron that is not a data job', '/api/cron/check-freshness', 503],
-		['a stopped job', '/api/cron/sync-grocery-basket', 410]
+		['a stopped job', '/api/cron/sync-grocery-basket', 410],
+		['a run that gave way to another', '/api/cron/sync-lifestyle', 202],
+		['a redirect', '/api/cron/sync-lifestyle', 307]
 	])('ignores %s', async (_what, path, status) => {
 		await reportJobRun(request(path), status);
 		expect(recordJobRun).not.toHaveBeenCalled();
@@ -48,6 +51,25 @@ describe('reportJobRun', () => {
 		env.VERCEL_ENV = 'preview';
 		await reportJobRun(request('/api/cron/sync-housing'), 500);
 		expect(recordJobRun).not.toHaveBeenCalled();
+	});
+
+	it('knows every scheduled job in vercel.json but the daily check of the checks', async () => {
+		const { crons } = JSON.parse(readFileSync('vercel.json', 'utf8')) as {
+			crons: { path: string }[];
+		};
+		for (const { path } of crons) await reportJobRun(request(path), 500);
+		expect(recordJobRun).toHaveBeenCalledTimes(crons.length - 1);
+		expect(recordJobRun).toHaveBeenCalledWith('news', false, { token: 't' });
+	});
+
+	it('gives up on slow storage rather than run the job out of time', async () => {
+		vi.useFakeTimers();
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		recordJobRun.mockReturnValue(new Promise(() => {}));
+		const done = reportJobRun(request('/api/cron/sync-housing'), 200);
+		await vi.advanceTimersByTimeAsync(3000);
+		await expect(done).resolves.toBeUndefined();
+		vi.useRealTimers();
 	});
 
 	it('never turns a finished job into an error', async () => {
