@@ -276,10 +276,15 @@ describe('the history and anchors highlights read', () => {
 
 	it('gives a budget missing a required signature line an incomplete household’s highlights', async () => {
 		const b = priceSheet(SHEETS[2], liveReads, new Date('2026-10-20T18:00:00.000Z'));
-		const whole = lifestyleHighlights({ current: snapshot([b]), history: [] }, SHEETS);
+		const whole = lifestyleHighlights(
+			{ current: snapshot([b]), history: [], readAt: new Date() },
+			SHEETS
+		);
 		expect(whole.ross.length).toBeGreaterThan(0);
 		const old = { ...b, lines: b.lines.filter((l) => l.id !== 'ross.home.pi') };
-		expect(lifestyleHighlights({ current: snapshot([old]), history: [] }, SHEETS)).toEqual({});
+		expect(
+			lifestyleHighlights({ current: snapshot([old]), history: [], readAt: new Date() }, SHEETS)
+		).toEqual({});
 	});
 });
 
@@ -353,5 +358,40 @@ describe('the comparisons age between runs, as the budgets do', () => {
 			availability: 'stale',
 			reason: 'past 2026-12-31'
 		});
+	});
+});
+
+describe('the read’s own clock', () => {
+	it('judges offers after the stored read lands, and says when, so the cache can use the same instant', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		try {
+			vi.setSystemTime(new Date('2027-01-01T07:59:59.000Z'));
+			const landed = new Date('2027-01-01T08:00:01.000Z'); // past midnight in Marin
+			const slow = {
+				read: async () => {
+					vi.setSystemTime(landed);
+					return {
+						text: JSON.stringify({
+							current: {
+								schema: 1,
+								runId: 'r',
+								computedAt: '2026-12-31T12:00:00.000Z',
+								lastSuccessfulScrapeAt: '2026-12-31T12:00:00.000Z',
+								budgets: [],
+								anchors: priceAnchors(new Date('2026-12-31T12:00:00.000Z'))
+							},
+							history: []
+						}),
+						etag: 'e'
+					};
+				}
+			} as unknown as BlobApi;
+			const read = await readLifestyleDoc(slow, signal);
+			expect(read?.readAt).toEqual(landed);
+			// 2026's minimum wage ended while the read was in flight.
+			expect(read?.current.anchors.some((a) => a.availability === 'stale')).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

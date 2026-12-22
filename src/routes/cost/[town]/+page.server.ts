@@ -34,8 +34,13 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	// A failed read is never edge-cached as the household's page.
 	setHeaders({
 		'Cache-Control':
-			snapshot && budget
-				? offerCacheControl({ budgets: [budget], anchors: snapshot.anchors }, new Date(), 600, 3600)
+			read && snapshot && budget
+				? offerCacheControl(
+						{ budgets: [budget], anchors: snapshot.anchors },
+						read.readAt,
+						600,
+						3600
+					)
 				: 'private, no-store'
 	});
 	return {
