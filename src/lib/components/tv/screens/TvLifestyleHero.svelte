@@ -45,7 +45,11 @@
 {:else}
 	<div class="h-full flex flex-col gap-4 overflow-hidden px-8 py-5" data-tv-lifestyle={h.slug}>
 		<div class="flex items-baseline justify-between gap-4 shrink-0">
-			<h2 class="text-xl font-semibold text-gray-100">What it takes to live in {h.town}</h2>
+			<h2 class="text-4xl font-bold text-white">
+				The {h.name}
+				<span class="ml-2 text-xl font-normal text-zinc-400">What it takes to live in {h.town}</span
+				>
+			</h2>
 			<span class="text-base font-medium text-amber-400" data-fiction>● {FICTION_LABEL}</span>
 		</div>
 
@@ -75,7 +79,7 @@
 					{/if}
 				</div>
 				{#if h.complete}
-					<p class="text-xl text-zinc-300">The {h.name}, going out, before saving anything.</p>
+					<p class="text-xl text-zinc-300">Going out, before saving anything.</p>
 				{/if}
 				<SectionStack sections={h.sections} height={22} />
 				<div class="grid grid-cols-2 gap-x-8 gap-y-1">

@@ -4,6 +4,7 @@
  * levels jump too much to call a trend: eight weeks are drawn and the reader judges.
  */
 import type { PlantId, VirusId, WastewaterLevel, WastewaterWeek } from '$lib/api/marin/wastewater';
+import type { ReadoutStop } from './chart-readout';
 import { pacificDate } from './pacific-time';
 
 const VIRUSES: { id: VirusId; label: string }[] = [
@@ -90,3 +91,11 @@ export function pathogenRows(weeks: readonly WastewaterWeek[], now: number): Pat
 		})
 	}));
 }
+
+/** One stop a block, at its middle: its level and the week it covers. */
+export const weekStops = (strip: PlantLevel['strip']): ReadoutStop[] =>
+	strip.map((w, i) => ({
+		at: i + 0.5,
+		y: null,
+		words: { lead: '', figure: w.level ?? 'No level', tail: `week ending ${weekName(w.weekEnd)}` }
+	}));

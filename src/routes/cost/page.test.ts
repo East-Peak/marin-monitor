@@ -67,6 +67,16 @@ describe('/cost', () => {
 		expect(view(true).querySelectorAll('[data-comparison-highlight]')).toHaveLength(0);
 	});
 
+	it('each household leads with its name', () => {
+		const items = view().querySelectorAll('li[data-household]');
+		expect(items).toHaveLength(3);
+		for (const li of items) {
+			expect(li.firstElementChild?.tagName).toBe('H2');
+			expect(li.firstElementChild?.textContent).toMatch(/^The /);
+			expect(li.firstElementChild?.getAttribute('data-text-role')).toBe('value');
+		}
+	});
+
 	it('labels every bar with its household and amount, partial apart', () => {
 		const c = view();
 		const food = c.querySelector('[data-compare-section="food"] [data-cell="ross"]')!;

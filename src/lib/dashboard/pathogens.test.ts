@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WastewaterWeek } from '$lib/api/marin/wastewater';
-import { pathogenRows } from './pathogens';
+import { wordsText } from './chart-readout';
+import { pathogenRows, weekStops } from './pathogens';
 
 const week = (weekEnd: string, over: Partial<WastewaterWeek> = {}): WastewaterWeek => ({
 	plant: 'novato',
@@ -68,5 +69,18 @@ describe('pathogenRows', () => {
 			at('2026-12-15T20:00:00Z')
 		);
 		expect(rows[0].plants[1].text).toBe('Low, week ending Dec 5');
+	});
+});
+
+describe('weekStops', () => {
+	it('reads each block as its level and its week, and a blank one as no level', () => {
+		const stops = weekStops([
+			{ weekEnd: '2026-12-05', level: 'Very High' },
+			{ weekEnd: '2026-12-12', level: null }
+		]);
+		expect(stops.map((s) => [s.at, wordsText(s.words)])).toEqual([
+			[0.5, 'Very High · week ending Dec 5'],
+			[1.5, 'No level · week ending Dec 12']
+		]);
 	});
 });

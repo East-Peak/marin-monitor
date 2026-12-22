@@ -1,8 +1,15 @@
 <script lang="ts">
 	import { WASTEWATER_LEVELS, type WastewaterRead } from '$lib/api/marin/wastewater';
 	import type { Measured } from '$lib/dashboard/measured';
-	import { newestWeek, pathogenRows, weekName, type PlantLevel } from '$lib/dashboard/pathogens';
+	import {
+		newestWeek,
+		pathogenRows,
+		weekName,
+		weekStops,
+		type PlantLevel
+	} from '$lib/dashboard/pathogens';
 	import CardSource from './CardSource.svelte';
+	import ChartReadout from './ChartReadout.svelte';
 
 	let { measured, now }: { measured: Measured<WastewaterRead>; now: number } = $props();
 
@@ -11,15 +18,13 @@
 	const newest = $derived(newestWeek(weeks));
 
 	const step = (level: PlantLevel['level']) => (level ? WASTEWATER_LEVELS.indexOf(level) + 1 : 0);
-	const history = (p: PlantLevel) =>
-		p.strip.map((w) => `${weekName(w.weekEnd)} ${w.level ?? 'no level'}`).join(', ');
 </script>
 
 <article class="card" data-card="pathogens">
 	<div class="head">
 		<h3 class="title" data-text-role="label">Pathogen Watch · wastewater</h3>
 		{#if newest}
-			<span class="meta" data-text-role="meta">Week ending {weekName(newest)}</span>
+			<span class="meta" data-text-role="meta">8 weeks to {weekName(newest)}</span>
 		{/if}
 	</div>
 
@@ -37,28 +42,33 @@
 						>
 							<span class="meta" data-text-role="meta">{p.name}</span>
 							<span class="level" data-text-role="body">{p.text}</span>
-							{#if p.strip.length}
-								<span
-									class="strip"
-									role="img"
-									aria-label="{p.strip.length} weeks to {weekName(
-										p.strip[p.strip.length - 1].weekEnd
-									)}: {history(p)}"
-								>
-									{#each p.strip as w (w.weekEnd)}
-										<i
-											data-step={step(w.level)}
-											title="{weekName(w.weekEnd)}: {w.level ?? 'no level'}"
-										></i>
-									{/each}
-								</span>
+							{#if p.strip.length && newest}
+								<div class="weeks">
+									<ChartReadout
+										label="{row.label}, {p.name}: {p.strip.length} weeks to {weekName(newest)}"
+										stops={weekStops(p.strip)}
+										plot={{ domain: [0, p.strip.length], left: 0, right: 1, width: 1 }}
+									>
+										<span class="strip" aria-hidden="true">
+											{#each p.strip as w (w.weekEnd)}<i data-step={step(w.level)}></i>{/each}
+										</span>
+									</ChartReadout>
+								</div>
 							{/if}
 						</div>
 					{/each}
+					{#if row.plants.some((p) => p.strip.length)}
+						{@const axis = row.plants.find((p) => p.strip.length)!.strip}
+						<p class="axis meta" data-text-role="meta" aria-hidden="true">
+							<span>{weekName(axis[0].weekEnd)}</span>
+							<span>{weekName(axis[axis.length - 1].weekEnd)}</span>
+						</p>
+					{/if}
 				</section>
 			{/each}
 		</div>
 		<p class="key" data-text-role="meta" aria-hidden="true">
+			<span class="says">Each block is one week</span>
 			{#each WASTEWATER_LEVELS as level, i (level)}
 				<span><i data-step={i + 1}></i>{level}</span>
 			{/each}
@@ -123,15 +133,20 @@
 	.level {
 		text-align: right;
 	}
-	.strip {
+	.weeks {
 		order: 1;
 		grid-column: 1 / -1;
+		min-width: 0;
+	}
+	/* The padding is the target: a finger or a mouse needn't land on the block itself. */
+	.strip {
+		padding: 4px 0;
 		display: grid;
 		grid-template-columns: repeat(8, minmax(0, 1fr));
 		gap: 2px;
 	}
 	.strip i {
-		height: 10px;
+		height: 12px;
 		border-radius: 2px;
 	}
 	/* One hue, five steps: a scale of amount, not a traffic light. Blank weeks are outlined. */
@@ -159,6 +174,11 @@
 	}
 	.old .strip {
 		opacity: 0.5;
+	}
+	.axis {
+		display: flex;
+		justify-content: space-between;
+		margin-top: -6px;
 	}
 	.key {
 		display: flex;
@@ -196,13 +216,23 @@
 			.plant:not(.long) {
 				grid-template-columns: 5.6rem minmax(0, 1fr) 4.6rem;
 			}
-			.plant:not(.long) .strip {
+			.plant:not(.long) .weeks {
 				order: 0;
 				grid-column: 2;
 				grid-row: 1;
 			}
 			.plant:not(.long) .level {
 				grid-column: 3;
+			}
+			/* The strip is narrower than its words: they hang from the card's right edge instead. */
+			.plant:not(.long) .weeks :global([data-readout]) {
+				left: auto !important;
+				right: calc(-4.6rem - 10px);
+				max-width: none;
+			}
+			.axis,
+			.key .says {
+				display: none;
 			}
 			.key {
 				justify-content: space-between;
