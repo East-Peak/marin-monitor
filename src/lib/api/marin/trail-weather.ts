@@ -34,7 +34,8 @@ export async function readTrailWeatherOrThrow({
 		hourly: 'precipitation,et0_fao_evapotranspiration',
 		timeformat: 'unixtime',
 		past_days: '61',
-		forecast_days: '8'
+		// Counted in UTC days, today's included: always a full week from now.
+		forecast_days: '9'
 	});
 	const response = await fetchWithTimeout(`${FORECAST}?${params}`, {
 		headers: { Accept: 'application/json' },

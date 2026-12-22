@@ -22,14 +22,14 @@ const read = () => readTrailWeatherOrThrow({ now: () => NOW });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('readTrailWeatherOrThrow', () => {
-	it('asks for 61 days back and 8 ahead, in unix time', async () => {
+	it('asks for 61 days back and 9 ahead, in unix time', async () => {
 		respond(body());
 		const r = await read();
 		const url = new URL(String(vi.mocked(fetch).mock.calls[0][0]));
 		expect(Object.fromEntries(url.searchParams)).toMatchObject({
 			hourly: 'precipitation,et0_fao_evapotranspiration',
 			past_days: '61',
-			forecast_days: '8',
+			forecast_days: '9',
 			timeformat: 'unixtime'
 		});
 		expect(r.hours).toHaveLength(100);

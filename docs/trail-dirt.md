@@ -6,7 +6,7 @@ It answers two questions, for two kinds of trail: what is the dirt like now, and
 ## Input
 
 Open-Meteo's hourly rain and reference evapotranspiration (how much a lawn would lose to sun, wind and
-dry air), 61 days back and a week ahead, at one point above Fairfax. The same model runs through the past
+dry air), 61 days back and a full week ahead, at one point above Fairfax. The same model runs through the past
 and the forecast. A gap in the past fails the read: a missing hour is never taken as dry.
 
 ## The model

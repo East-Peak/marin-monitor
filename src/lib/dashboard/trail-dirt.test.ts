@@ -120,6 +120,35 @@ describe('trailDirt', () => {
 		expect(trailDirt(short, NOW)!.slow).toEqual({ state: 'Hero', note: 'at least until tomorrow' });
 	});
 
+	it('says a week only with a week of forecast behind it', () => {
+		const until = (days: number) =>
+			trailDirt(
+				weather([[-30, -28, 0.3]], 0.01).filter((h) => h.atMs <= NOW + days * 24 * H),
+				NOW
+			)!.slow.note;
+		expect(until(6)).toBe('at least until Friday');
+		expect(until(7)).toBe('for a week or more');
+	});
+
+	it('hero comes again once the rain has stopped, not during it', () => {
+		// Nearly two days of drizzle from tomorrow noon: damp enough for hero, but still raining.
+		expect(at([[24, 70, 0.012]], 0.02).quick.note).toMatch(/^hero again about (Tues|Wednes)day$/);
+	});
+
+	it('looks a week ahead, and never confuses that day with today', () => {
+		const rain = (h: number) =>
+			at(
+				[
+					[-30, -28, 0.3],
+					[h, h + 6, 0.15]
+				],
+				0.01
+			).slow.note;
+		expect(rain(6 * 24)).toBe('until Friday’s rain');
+		expect(rain(6 * 24 + 18)).toBe('until next Saturday’s rain');
+		expect(rain(7 * 24 + 6)).toBe('for a week or more');
+	});
+
 	it('the readout says raining, never hero, for an hour with rain', () => {
 		const stops = dirtStops(at([[-2, 2, 0.06]]));
 		const now = stops.find((s) => s.at === NOW)!;

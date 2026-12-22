@@ -10,6 +10,7 @@ import { nextDate, PACIFIC, pacificDate, pacificDay } from './pacific-time';
 const INCH = 25.4;
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
+const WEEK_MS = 7 * DAY_MS;
 
 /** Loam: water the top layer gives up freely, and all the topsoil can lose (mm; FAO-56 Table 19). */
 const TOP_MM = 9;
@@ -103,7 +104,9 @@ const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: PACIFIC, weekday: '
 function dayName(ms: number, now: number): string {
 	const [day, today] = [pacificDate(ms), pacificDate(now)];
 	if (day <= today) return 'today';
-	return day === nextDate(today) ? 'tomorrow' : WEEKDAY.format(ms);
+	if (day === nextDate(today)) return 'tomorrow';
+	const name = WEEKDAY.format(ms);
+	return name === WEEKDAY.format(now) ? `next ${name}` : name;
 }
 /** Weekdays are "about"; today and tomorrow say so themselves. */
 const about = (day: string) =>
@@ -126,9 +129,7 @@ function verdict(
 	/** A state with no end in sight lasts only as far as the forecast can see. */
 	const lastSeen = hours[hours.length - 1].atMs;
 	const unending =
-		lastSeen - now >= 6 * DAY_MS
-			? 'for a week or more'
-			: `at least until ${dayName(lastSeen, now)}`;
+		lastSeen - now >= WEEK_MS ? 'for a week or more' : `at least until ${dayName(lastSeen, now)}`;
 	const mudEnds = (from: number) => {
 		const end = next(from, (i) => points[i].state !== 'Muddy');
 		return end === null ? unending : `until ${firstDay(hours[end].atMs, now)}`;
@@ -159,14 +160,19 @@ function verdict(
 		}
 		return { state, note: `until ${lastDay(hours[end].atMs, now)}` };
 	}
-	// Half a day of it: a passing dampness is not a hero spell worth planning on.
-	const hero = next(at, (i) => i + 12 < points.length && heroFor(points, i, 12));
+	// Half a dry day of it: passing dampness, or drizzle, is not a hero spell worth planning on.
+	const hero = next(at, (i) => i + 12 < points.length && heroFor(points, hours, i, 12));
 	if (hero !== null) return { state, note: `hero again ${firstDay(hours[hero].atMs, now)}` };
 	return { state, note: state === 'Firm' ? 'hero has faded' : 'until the next good rain' };
 }
 
-const heroFor = (points: readonly DirtPoint[], from: number, count: number) =>
-	points.slice(from, from + count).every((p) => p.state === 'Hero');
+const heroFor = (
+	points: readonly DirtPoint[],
+	hours: readonly TrailHour[],
+	from: number,
+	count: number
+) =>
+	points.slice(from, from + count).every((p, k) => p.state === 'Hero' && !raining(hours, from + k));
 
 /** Each hour's rain is what fell in the hour before its time, so "now" is the next one. */
 const raining = (hours: readonly TrailHour[], at: number) =>
@@ -204,7 +210,7 @@ function rainLine(hours: readonly TrailHour[], at: number, now: number): string 
 	const due = storms(hours.slice(at + 1))[0];
 	const more = due ? ` · more due ${dayName(due.startMs, now)}` : '';
 	if (!last) {
-		const weeks = Math.floor((now - hours[0].atMs) / (7 * DAY_MS));
+		const weeks = Math.floor((now - hours[0].atMs) / WEEK_MS);
 		return `No real rain in ${weeks} weeks${more.replace('more', 'some')}`;
 	}
 	const today = pacificDate(now);
@@ -221,7 +227,8 @@ function rainLine(hours: readonly TrailHour[], at: number, now: number): string 
 }
 
 /** The dirt now and for the week either side, or null without the history it depends on. */
-export function trailDirt(hours: readonly TrailHour[], now: number): TrailDirt | null {
+export function trailDirt(all: readonly TrailHour[], now: number): TrailDirt | null {
+	const hours = all.filter((h) => h.atMs < now + WEEK_MS + HOUR_MS);
 	const ahead = hours.findIndex((h) => h.atMs > now);
 	const at = (ahead < 0 ? hours.length : ahead) - 1;
 	if (at < 0 || now - hours[at].atMs >= 2 * HOUR_MS) return null;
