@@ -3,6 +3,7 @@ import {
 	MARIN_ALERT_ZONES,
 	advisoryRow,
 	advisoryScope,
+	advisoryWhen,
 	currentAdvisories,
 	parseNwsAlerts,
 	type Advisory,
@@ -53,6 +54,7 @@ describe('parseNwsAlerts (identity, lifecycle, applicability)', () => {
 					messageType: 'Alert',
 					sentAt: Date.parse('2026-09-29T14:00:00Z'),
 					effectiveAt: Date.parse('2026-09-29T14:00:00Z'),
+					onsetAt: null,
 					expiresAt: Date.parse('2026-09-29T22:00:00Z'),
 					endsAt: Date.parse('2026-10-02T00:00:00Z'),
 					references: [],
@@ -88,6 +90,7 @@ describe('parseNwsAlerts (identity, lifecycle, applicability)', () => {
 		['a missing expiry', { expires: null }],
 		['an expiry before it takes effect', { expires: '2026-09-29T06:00:00-07:00' }],
 		['a malformed end', { ends: 'soon' }],
+		['a malformed start', { onset: 'soon' }],
 		['a missing geocode (applicability unknown)', { geocode: null }],
 		['a non-string status', { status: 7 }],
 		['invalid UGC codes (Codex r2 #5)', { geocode: { UGC: ['garbage'] } }],
@@ -202,12 +205,18 @@ describe('currentAdvisories (updates, cancellation, clock)', () => {
 
 describe('advisoryScope', () => {
 	it('county-wide when the county zone or every Marin forecast zone is named', () => {
-		expect(advisoryScope(['CAC041'])).toBe('County-wide');
-		expect(advisoryScope(['CAZ502', 'CAZ505', 'CAZ506'])).toBe('County-wide');
+		expect(advisoryScope({ event: 'Wind Advisory', zones: ['CAC041'] })).toBe('County-wide');
+		expect(advisoryScope({ event: 'Wind Advisory', zones: ['CAZ502', 'CAZ505', 'CAZ506'] })).toBe(
+			'County-wide'
+		);
 	});
 	it('otherwise names the Marin zones it covers', () => {
-		expect(advisoryScope(['CAZ506'])).toBe('North Bay interior valleys');
-		expect(advisoryScope(['CAZ502', 'CAZ505'])).toBe('Marin Coastal Range · North Bay coast');
+		expect(advisoryScope({ event: 'Wind Advisory', zones: ['CAZ506'] })).toBe(
+			'North Bay interior valleys'
+		);
+		expect(advisoryScope({ event: 'Wind Advisory', zones: ['CAZ502', 'CAZ505'] })).toBe(
+			'Marin Coastal Range · North Bay coast'
+		);
 	});
 });
 
@@ -277,6 +286,88 @@ describe('advisoryRow (coverage stays visible; no "all clear")', () => {
 		const expired = { ...a, expiresAt: NOW - MIN };
 		expect(advisoryRow(feed({ advisories: [expired], lastError: 'x' }), NOW).kind).toBe(
 			'unavailable'
+		);
+	});
+});
+
+/** NWS San Francisco, issued 2026-12-22 4:35 and 8:40 AM PST. */
+describe('staged alerts (C-88): what is in force, what is coming, and which shore', () => {
+	const MORNING = Date.parse('2026-12-22T11:00:00-08:00');
+	const NOON_WED = Date.parse('2026-12-23T12:00:00-08:00');
+	const issued = { sent: '2026-12-22T04:35:00-08:00', effective: '2026-12-22T04:35:00-08:00' };
+	const bay = { geocode: { UGC: ['CAZ506', 'CAZ508'] } };
+	const list = parse(
+		{
+			...issued,
+			...bay,
+			id: 'warning',
+			event: 'Coastal Flood Warning',
+			severity: 'Severe',
+			onset: '2026-12-23T12:00:00-08:00',
+			expires: '2026-12-23T21:00:00-08:00',
+			ends: '2026-12-26T15:00:00-08:00'
+		},
+		{
+			...issued,
+			id: 'coast',
+			onset: '2026-12-22T04:35:00-08:00',
+			expires: '2026-12-23T21:00:00-08:00',
+			ends: '2026-12-26T15:00:00-08:00',
+			geocode: { UGC: ['CAZ505', 'CAZ509'] }
+		},
+		{
+			...issued,
+			...bay,
+			id: 'bay',
+			onset: '2026-12-22T04:35:00-08:00',
+			expires: '2026-12-23T21:00:00-08:00',
+			ends: '2026-12-23T12:00:00-08:00'
+		}
+	).advisories;
+	const lines = (now: number) =>
+		currentAdvisories(list, now).map(
+			(a) => `${a.event} · ${advisoryScope(a)} · ${advisoryWhen(a, now)}`
+		);
+
+	it('an upcoming warning says when it starts, beside the two advisories in force', () => {
+		expect(lines(MORNING)).toEqual([
+			'Coastal Flood Warning · Bay shoreline · starts Dec 23, 12:00 PM · until Dec 26, 3:00 PM',
+			'Coastal Flood Advisory · Bay shoreline · until Dec 23, 12:00 PM',
+			'Coastal Flood Advisory · North Bay coast · until Dec 26, 3:00 PM'
+		]);
+	});
+
+	it('at noon the warning takes over and the bay advisory, now ended, leaves', () => {
+		expect(lines(NOON_WED - 1)).toHaveLength(3);
+		expect(lines(NOON_WED)).toEqual([
+			'Coastal Flood Warning · Bay shoreline · until Dec 26, 3:00 PM',
+			'Coastal Flood Advisory · North Bay coast · until Dec 26, 3:00 PM'
+		]);
+	});
+
+	it("tonight's cold comes before tomorrow's, though both were sent together", () => {
+		const cold = (id: string, onset: string, ends: string) => ({
+			...issued,
+			id,
+			event: 'Cold Weather Advisory',
+			severity: 'Moderate',
+			onset,
+			ends,
+			expires: '2026-12-22T21:00:00-08:00'
+		});
+		const both = parse(
+			cold('b', '2026-12-22T23:00:00-08:00', '2026-12-23T09:00:00-08:00'),
+			cold('a', '2026-12-23T23:00:00-08:00', '2026-12-24T09:00:00-08:00')
+		).advisories;
+		expect(currentAdvisories(both, MORNING).map((a) => advisoryWhen(a, MORNING))).toEqual([
+			'starts 11:00 PM · until Dec 23, 9:00 AM',
+			'starts Dec 23, 11:00 PM · until Dec 24, 9:00 AM'
+		]);
+	});
+
+	it('only a coastal flood is moved to the shoreline: inland weather keeps the valleys', () => {
+		expect(advisoryScope({ event: 'Cold Weather Advisory', zones: ['CAZ506'] })).toBe(
+			'North Bay interior valleys'
 		);
 	});
 });
