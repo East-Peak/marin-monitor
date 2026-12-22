@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { track } from '$lib/analytics';
 	import { untrack } from 'svelte';
 	import { settings } from '$lib/stores/settings';
 	import type { CameraConfig } from '$lib/config/cameras';
@@ -155,8 +156,13 @@
 	{#if !mounted || hidden}
 		<p class="cams-hidden" data-text-role="body">
 			Cameras are hidden.
-			<button type="button" data-text-role="control" onclick={() => settings.toggleCamerasHidden()}
-				>Show cameras</button
+			<button
+				type="button"
+				data-text-role="control"
+				onclick={() => {
+					track('settings_changed', { setting: 'cameras' });
+					settings.toggleCamerasHidden();
+				}}>Show cameras</button
 			>
 		</p>
 	{/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { track } from '$lib/analytics';
 	import { onMount } from 'svelte';
 	import type { Measured } from '$lib/dashboard/measured';
 	import type { NewsCivicView } from '$lib/dashboard/news-civic';
@@ -59,8 +60,10 @@
 					data-text-role="label"
 					aria-expanded={wireOpen}
 					aria-controls="wire-rows"
-					onclick={() => sectionPrefs.setMore('wire', !wireOpen)}
-					>{wireOpen ? 'Show fewer' : `Show ${wireRest} more from the wire`}</button
+					onclick={() => {
+						track('section_toggled', { section: 'wire', open: !wireOpen });
+						sectionPrefs.setMore('wire', !wireOpen);
+					}}>{wireOpen ? 'Show fewer' : `Show ${wireRest} more from the wire`}</button
 				>
 			{/if}
 		{:else if wire}
