@@ -218,8 +218,7 @@ describe('a click on empty map (CAMDESEL1)', () => {
 		['a story’s area halo', 'story-places-halo'],
 		['a data layer', 'gas-stations-layer'],
 		['a news pin', 'news-pins-layer'],
-		['a town dot', 'towns-layer'],
-		['a Strava segment', 'strava-pins']
+		['a town dot', 'towns-layer']
 	])('%s under the click is not empty', async (_name, layer) => {
 		const { map, calls } = await wireEmpty({ [layer]: [{ properties: { itemId: 'x' } }] });
 		map.click();

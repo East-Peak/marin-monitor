@@ -6,7 +6,6 @@
  * Changing a threshold, an observation field, or removing a source here
  * changes what "healthy" means — inventory.test.ts pins the list on purpose.
  */
-import { STRAVA_ENABLED } from '$lib/config/strava';
 import type { AcceptedException, SourcePolicy, SubsourceFailure } from './evaluate';
 
 function freeze<T extends object>(entries: T[]): readonly Readonly<T>[] {
@@ -16,7 +15,7 @@ function freeze<T extends object>(entries: T[]): readonly Readonly<T>[] {
 // Retired 2026-11-03 (COSTDATA Q1): Grocery Basket and Rivian Lease. Their
 // scrapes stopped (publisher terms), so they are never fresh again; their blobs
 // keep the last real read, shown as no longer updated.
-const ALL_SOURCES: readonly SourcePolicy[] = freeze<SourcePolicy>([
+export const SOURCE_INVENTORY: readonly SourcePolicy[] = freeze<SourcePolicy>([
 	// Vercel cron every 4h.
 	{
 		name: 'Gas Prices',
@@ -124,22 +123,6 @@ const ALL_SOURCES: readonly SourcePolicy[] = freeze<SourcePolicy>([
 		maxAgeDays: 2,
 		observedAt: 'content'
 	},
-	// Vercel cron weekly; re-reading the bundled curated catalog never advances the observation.
-	{
-		name: 'Strava Segments',
-		blobKey: 'strava-segments.json',
-		cadence: 'weekly',
-		maxAgeDays: 10,
-		observedAt: 'content'
-	},
-	// Vercel cron daily (leaderboards scrape).
-	{
-		name: 'Strava Events',
-		blobKey: 'strava-events.json',
-		cadence: 'daily',
-		maxAgeDays: 2,
-		observedAt: 'content'
-	},
 	// Vercel cron every 15 min (/api/cron/produce-news). Observation =
 	// lastSuccessfulScrapeAt: the last run in which ≥1 feed fetched OK.
 	// Observed by a validated snapshot read, not readBlobFreshnessTimestamp;
@@ -231,23 +214,6 @@ const ALL_SOURCES: readonly SourcePolicy[] = freeze<SourcePolicy>([
 	}
 ]);
 
-/** Sources that exist only while Strava is on (mothballed 2026-10-01). */
-const STRAVA_SOURCE_NAMES: ReadonlySet<string> = new Set(['Strava Segments', 'Strava Events']);
-
-function withoutStrava<T extends { name: string }>(
-	entries: readonly T[],
-	stravaEnabled: boolean
-): readonly T[] {
-	return Object.freeze(entries.filter((e) => stravaEnabled || !STRAVA_SOURCE_NAMES.has(e.name)));
-}
-
-/** The inventory, without the Strava sources while Strava is off. */
-export function sourceInventory(stravaEnabled: boolean): readonly SourcePolicy[] {
-	return withoutStrava(ALL_SOURCES, stravaEnabled);
-}
-
-export const SOURCE_INVENTORY: readonly SourcePolicy[] = sourceInventory(STRAVA_ENABLED);
-
 /**
  * Parts of a source that fail while the source itself still refreshes. Each
  * keeps the report degraded until it is repaired or deliberately retired.
@@ -256,34 +222,7 @@ export const KNOWN_SUBSOURCE_FAILURES: readonly SubsourceFailure[] = freeze<Subs
 
 /**
  * Known failures that do not fail /api/health until they expire. Each covers
- * one exact condition; the source still reports its real status. Decided in
- * chat 2026-09-29 (Stuart delegated to Claude + Codex); recorded in the G0
- * runbook. Remove an entry as soon as its source is repaired.
+ * one exact condition; the source still reports its real status. Remove an
+ * entry as soon as its source is repaired. None are accepted today.
  */
-const G0_DECISION = {
-	approvedBy: 'Stuart Watson (delegated in chat, 2026-09-29)',
-	approvedAt: '2026-09-29T00:00:00.000Z',
-	expiresAt: '2026-12-31T23:59:59.000Z'
-} as const;
-
-const ALL_ACCEPTED_EXCEPTIONS: readonly AcceptedException[] = freeze<AcceptedException>([
-	{
-		name: 'Strava Segments',
-		condition: 'stale',
-		reason: 'GS: logged-out scrape is gone; API rebuild waits on Strava policy answer',
-		...G0_DECISION
-	},
-	{
-		name: 'Strava Events',
-		condition: 'stale',
-		reason: 'GS: logged-out scrape is gone; API rebuild waits on Strava policy answer',
-		...G0_DECISION
-	}
-]);
-
-/** The accepted exceptions, without the Strava ones while Strava is off. */
-export function acceptedExceptions(stravaEnabled: boolean): readonly AcceptedException[] {
-	return withoutStrava(ALL_ACCEPTED_EXCEPTIONS, stravaEnabled);
-}
-
-export const ACCEPTED_EXCEPTIONS: readonly AcceptedException[] = acceptedExceptions(STRAVA_ENABLED);
+export const ACCEPTED_EXCEPTIONS: readonly AcceptedException[] = freeze<AcceptedException>([]);

@@ -121,7 +121,7 @@ describe('TvScroller', () => {
 		expect(scrollContainer.scrollTop).toBeGreaterThan(0);
 	});
 
-	it('accumulates fractional scroll deltas for slower screens like the leaderboards', async () => {
+	it('accumulates fractional scroll deltas for slower screens', async () => {
 		render(TvScrollerHarness, {
 			props: {
 				active: true,

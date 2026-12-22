@@ -7,14 +7,7 @@
  * stored. Hash targets and outage-driven collapses are never persisted.
  */
 
-export const SECTION_IDS = [
-	'getting-around',
-	'outdoors',
-	'news',
-	'cost',
-	'events',
-	'strava'
-] as const;
+export const SECTION_IDS = ['getting-around', 'outdoors', 'news', 'cost', 'events'] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
 /** The map's layer switches (MAPX2b, MAPX2c): the data layers, road speeds, the story chips. */
@@ -151,26 +144,25 @@ export function isDesktopViewport(width: number): boolean {
 	return width >= DESKTOP_MIN_WIDTH;
 }
 
-/** Phone: everything closed. Desktop: everything open except Strava (spec §2.7, §13.10). */
-export function defaultSectionOpen(id: SectionId, viewportWidth: number): boolean {
-	if (isPhoneViewport(viewportWidth)) return false;
-	return id !== 'strava';
+/** Phone: everything closed. Otherwise everything open (spec §2.7, §13.10). */
+export function defaultSectionOpen(viewportWidth: number): boolean {
+	return !isPhoneViewport(viewportWidth);
 }
 
-/** Stable fragment links (#news, #cost, #strava, …) name sections (spec §8). */
+/** Stable fragment links (#news, #cost, …) name sections (spec §8). */
 export function sectionFromHash(hash: string): SectionId | null {
 	const id = hash.startsWith('#') ? hash.slice(1) : hash;
 	return isSectionId(id) ? id : null;
 }
 
 /**
- * Desktop: every section but Strava is open, whatever was saved (sections don't collapse there).
+ * Desktop: every section is open, whatever was saved (sections don't collapse there).
  * Phone and tablet (spec §13.5): hash target > explicit saved choice > viewport default.
  */
 export function resolveSectionOpen(id: SectionId, ctx: SectionOpenContext): boolean {
-	if (id !== 'strava' && isDesktopViewport(ctx.viewportWidth)) return true;
+	if (isDesktopViewport(ctx.viewportWidth)) return true;
 	if (ctx.hashTarget === id) return true;
 	const saved = ctx.prefs.open[id];
 	if (saved !== undefined) return saved;
-	return defaultSectionOpen(id, ctx.viewportWidth);
+	return defaultSectionOpen(ctx.viewportWidth);
 }

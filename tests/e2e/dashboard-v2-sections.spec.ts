@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Strava is mothballed (STRAVA_ENABLED = false): its section is not rendered at all.
 const ALL = ['getting-around', 'outdoors', 'news', 'cost', 'events'] as const;
 const toggle = (page: Page, id: string) => page.locator(`[data-section-toggle="${id}"]`);
 
@@ -27,9 +26,7 @@ const focusableCount = (page: Page) =>
 test.describe('tablet 900×900', () => {
 	test.use({ viewport: { width: 900, height: 900 } });
 
-	test('opens every section at once (no accordion); the mothballed Strava section is absent', async ({
-		page
-	}) => {
+	test('opens every section at once (no accordion)', async ({ page }) => {
 		await openV2(page);
 		expect(await expanded(page)).toEqual({
 			'getting-around': 'true',
@@ -38,9 +35,6 @@ test.describe('tablet 900×900', () => {
 			cost: 'true',
 			events: 'true'
 		});
-		await expect(
-			page.locator('[data-section="strava"], [data-section-toggle="strava"]')
-		).toHaveCount(0);
 	});
 
 	test('an explicit toggle is remembered across reloads; a hash open is not saved', async ({
@@ -83,17 +77,13 @@ test.describe('tablet 900×900', () => {
 		await expect(toggle(page, 'cost')).toHaveAttribute('aria-expanded', 'true');
 	});
 
-	test('a #strava link loads no Strava data and renders no Strava section (§13.9, mothballed)', async ({
-		page
-	}) => {
-		const strava: string[] = [];
-		page.on('request', (r) => {
-			if (/\/api\/data\/strava/.test(r.url())) strava.push(r.url());
-		});
+	// Old shared links and saved choices may still name the removed Strava section.
+	test('an old #strava link still loads the page as usual', async ({ page }) => {
+		const errors: Error[] = [];
+		page.on('pageerror', (error) => errors.push(error));
 		await openV2(page, '#strava');
-		await expect(toggle(page, 'strava')).toHaveCount(0);
-		await page.waitForTimeout(2_000);
-		expect(strava).toEqual([]);
+		await expect(toggle(page, 'news')).toHaveAttribute('aria-expanded', 'true');
+		expect(errors).toEqual([]);
 	});
 });
 
@@ -111,7 +101,6 @@ test.describe('desktop 1440×900', () => {
 		for (const id of ALL) {
 			await expect(page.locator(`[data-section="${id}"]`)).toHaveAttribute('data-open', 'true');
 		}
-		await expect(page.locator('[data-section="strava"]')).toHaveCount(0);
 	});
 });
 

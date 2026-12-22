@@ -1,7 +1,6 @@
 <script lang="ts">
-	import { MapContainer, MapDataLayer, SegmentLayer } from '$lib/components/map';
+	import { MapContainer, MapDataLayer } from '$lib/components/map';
 	import { isActiveAlert } from '$lib/news/alert-status';
-	import { STRAVA_ENABLED } from '$lib/config/strava';
 	import TvMapPosition from '$lib/components/tv/TvMapPosition.svelte';
 	import TvMapSidebar from '$lib/components/tv/TvMapSidebar.svelte';
 	import type { RegionContextItem } from '$lib/components/tv/TvMapSidebar.svelte';
@@ -84,9 +83,6 @@
 				{fireIncidents}
 				newsWindowMs={MAP_NEWS_WINDOW_MS}
 			/>
-			{#if STRAVA_ENABLED}
-				<SegmentLayer />
-			{/if}
 			<TvMapOverlay {viewId} {threeOneOneItems} {coffeeShops} {gasStations} {fitnessStudios} />
 			<TvMapPosition center={view.center} zoom={view.zoom} />
 		</MapContainer>

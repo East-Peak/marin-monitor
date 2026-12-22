@@ -1,5 +1,5 @@
 <!-- Inter and Geist Mono, for the pages that still use them (the legacy dashboard's popups, the
-     TV's leaderboards). Not in app.html (MOBILE1): a cross-origin stylesheet there blocked every
+     TV). Not in app.html (MOBILE1): a cross-origin stylesheet there blocked every
      page's first paint, though v2, /map and /cost set none of their text in either. -->
 <svelte:head>
 	<link rel="preconnect" href="https://fonts.googleapis.com" />

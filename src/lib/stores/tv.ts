@@ -3,8 +3,6 @@
 import { derived, writable } from 'svelte/store';
 import { safetyNews, localNews, civicNews, alerts, threeOneOneNews } from '$lib/stores/news';
 import { refresh } from '$lib/stores/refresh';
-import { stravaEvents } from '$lib/stores/strava';
-import { STRAVA_CHYRON_MAX_AGE_MS, STRAVA_ENABLED } from '$lib/config/strava';
 import { onMapWindow } from '$lib/news/recency';
 import { isPromoTitle } from '$lib/news/promo';
 import type { TickerItem, TickerCategory, TickerStatus } from '$lib/config/tv';
@@ -208,8 +206,8 @@ export function buildIdxTickerItems(sources: IndexDataSources): TickerItem[] {
  * Items that fail or are empty are silently excluded.
  */
 export const tvTickerItems = derived(
-	[safetyNews, localNews, civicNews, alerts, stravaEvents, threeOneOneNews, tvIndexData, refresh],
-	([$safety, $local, $civic, $alerts, $strava, $threeOneOne, $indexData, $refresh]) => {
+	[safetyNews, localNews, civicNews, alerts, threeOneOneNews, tvIndexData, refresh],
+	([$safety, $local, $civic, $alerts, $threeOneOne, $indexData, $refresh]) => {
 		// NOTE: $safety, $local, $civic are CategoryState objects — access .items for NewsItem[]
 		// $alerts is already NewsItem[]
 		const now = Date.now();
@@ -279,25 +277,6 @@ export const tvTickerItems = derived(
 			const threeOneOneItems = tickerStories($threeOneOne.items ?? [], now);
 			for (const item of threeOneOneItems.slice(0, 3)) {
 				items.push(newsToTicker(item, '311'));
-			}
-
-			// Strava KOM/QOM events (max 4, within 48h); none while Strava is off
-			const recentStravaEvents = (STRAVA_ENABLED ? ($strava.events ?? []) : [])
-				.filter((e) => now - new Date(e.detectedAt).getTime() < STRAVA_CHYRON_MAX_AGE_MS)
-				.slice(0, 4);
-
-			for (const event of recentStravaEvents) {
-				const prefix = event.type === 'new_kom' ? 'NEW KOM' : 'NEW QOM';
-				const prev = event.previous ? ` (prev: ${event.previous.time})` : '';
-				items.push({
-					id: `KOM-${event.effortId}`,
-					badge: 'KOM' as TickerCategory,
-					category: 'KOM',
-					text: `${prefix}: ${event.segmentName} — ${event.time} by ${event.athlete}${prev}`,
-					timestamp: new Date(event.detectedAt).getTime(),
-					status: 'normal' as TickerStatus,
-					href: `https://www.strava.com/segments/${event.segmentId}`
-				});
 			}
 
 			// IDX — index data headlines

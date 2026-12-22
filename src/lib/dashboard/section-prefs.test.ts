@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-	SECTION_IDS,
 	withLayerOn,
 	withMoreOpen,
 	defaultSectionOpen,
@@ -38,7 +37,7 @@ describe('parseSectionPrefs', () => {
 	it('keeps valid entries and drops unknown ids and non-boolean values one by one', () => {
 		const raw = JSON.stringify({
 			version: 2,
-			open: { news: false, cost: true, bogus: true, strava: 'yes', outdoors: 0 }
+			open: { news: false, cost: true, bogus: true, events: 'yes', outdoors: 0 }
 		});
 		expect(parseSectionPrefs(raw)).toEqual({
 			version: 3,
@@ -52,11 +51,25 @@ describe('parseSectionPrefs', () => {
 	});
 });
 
+// Visitors' browsers may still hold choices for the removed Strava section and map layer.
+describe('saved choices for a removed section or layer', () => {
+	it('ignores an old strava value and keeps the rest', () => {
+		const raw =
+			'{"version":3,"open":{"strava":true,"news":false},"layers":{"strava":true,"ev":true}}';
+		expect(parseSectionPrefs(raw)).toEqual({
+			version: 3,
+			open: { news: false },
+			layers: { ev: true }
+		});
+		expect(sectionFromHash('#strava')).toBeNull();
+	});
+});
+
 describe('serializeSectionPrefs', () => {
 	it('is idempotent: parse(serialize(p)) round-trips and re-serializes byte-identically', () => {
 		const samples: SectionPrefs[] = [
 			emptySectionPrefs(),
-			{ version: 3, open: { strava: true, news: false }, layers: {} },
+			{ version: 3, open: { events: true, news: false }, layers: {} },
 			{ version: 3, open: { cost: false, 'getting-around': true, outdoors: true }, layers: {} },
 			{ version: 3, open: {}, layers: { traffic: false, ev: true, satire: true } }
 		];
@@ -68,8 +81,8 @@ describe('serializeSectionPrefs', () => {
 	});
 	it('writes keys in SECTION_IDS order regardless of insertion order', () => {
 		expect(
-			serializeSectionPrefs({ version: 3, open: { strava: true, news: false }, layers: {} })
-		).toBe('{"version":3,"open":{"news":false,"strava":true},"layers":{}}');
+			serializeSectionPrefs({ version: 3, open: { events: true, news: false }, layers: {} })
+		).toBe('{"version":3,"open":{"news":false,"events":true},"layers":{}}');
 	});
 });
 
@@ -125,10 +138,10 @@ describe('defaults and precedence', () => {
 	it('phone (< 768px) starts every section closed', () => {
 		expect(isPhoneViewport(767)).toBe(true);
 		expect(isPhoneViewport(768)).toBe(false);
-		for (const id of SECTION_IDS) expect(defaultSectionOpen(id, PHONE)).toBe(false);
+		expect(defaultSectionOpen(PHONE)).toBe(false);
 	});
-	it('desktop starts every section open except Strava', () => {
-		for (const id of SECTION_IDS) expect(defaultSectionOpen(id, DESKTOP)).toBe(id !== 'strava');
+	it('desktop starts every section open', () => {
+		expect(defaultSectionOpen(DESKTOP)).toBe(true);
 	});
 	it('hash target > explicit saved choice > viewport default (phone and tablet)', () => {
 		const savedClosed = withSectionOpen(emptySectionPrefs(), 'news', false);
@@ -149,15 +162,8 @@ describe('defaults and precedence', () => {
 		expect(
 			resolveSectionOpen('cost', { hashTarget: null, prefs: savedOpen, viewportWidth: PHONE })
 		).toBe(true);
-		expect(
-			resolveSectionOpen('strava', {
-				hashTarget: 'news',
-				prefs: emptySectionPrefs(),
-				viewportWidth: DESKTOP
-			})
-		).toBe(false);
 	});
-	it('desktop (≥1024) opens every non-Strava section even when the user saved it closed', () => {
+	it('desktop (≥1024) opens every section even when the user saved it closed', () => {
 		expect(isDesktopViewport(1023)).toBe(false);
 		expect(isDesktopViewport(1024)).toBe(true);
 		const prefs = withSectionOpen(emptySectionPrefs(), 'news', false);
@@ -166,13 +172,6 @@ describe('defaults and precedence', () => {
 		expect(at(DESKTOP)).toBe(true);
 		expect(at(PHONE)).toBe(false);
 		expect(at(TABLET)).toBe(false);
-		expect(
-			resolveSectionOpen('strava', {
-				hashTarget: null,
-				prefs: emptySectionPrefs(),
-				viewportWidth: DESKTOP
-			})
-		).toBe(false);
 	});
 	it('withSectionOpen does not mutate its input', () => {
 		const before = emptySectionPrefs();
@@ -185,7 +184,6 @@ describe('sectionFromHash', () => {
 	it('maps stable fragments to sections and rejects everything else', () => {
 		expect(sectionFromHash('#news')).toBe('news');
 		expect(sectionFromHash('#cost')).toBe('cost');
-		expect(sectionFromHash('#strava')).toBe('strava');
 		expect(sectionFromHash('#getting-around')).toBe('getting-around');
 		expect(sectionFromHash('')).toBeNull();
 		expect(sectionFromHash('#')).toBeNull();

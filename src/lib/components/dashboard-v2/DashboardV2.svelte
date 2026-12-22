@@ -225,7 +225,7 @@
 	/** Below the map, in page order; Outdoors is rendered on its own (desktop pairs it with Getting Around). */
 	const restSections = V2_SECTIONS.filter((s) => s.id !== 'outdoors');
 	/** Desktop follows the mockup: Cost, then the Lately band, then News beside Events. */
-	const DESKTOP_ORDER = ['cost', 'news', 'events', 'strava'];
+	const DESKTOP_ORDER = ['cost', 'news', 'events'];
 	const desktopSections = DESKTOP_ORDER.flatMap((id) => restSections.filter((s) => s.id === id));
 	const outdoorsTitle =
 		V2_SECTIONS.find((s) => s.id === 'outdoors')?.title ?? 'Outdoors & Conditions';

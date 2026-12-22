@@ -10,7 +10,7 @@ const ESSENTIAL = [
 	'/api/health'
 ];
 // /api/calfire is Outdoors' own wildfire read (desktop Goal 2), counted below; never the legacy chain.
-const NEVER = /\/api\/(feeds|article|geocode|traffic\/events)\b|\/api\/data\/strava/;
+const NEVER = /\/api\/(feeds|article|geocode|traffic\/events)\b/;
 
 function record(page: Page): string[] {
 	const seen: string[] = [];
@@ -25,7 +25,7 @@ async function openV2(page: Page) {
 	await expect(page.locator('[data-layout="v2"][data-hydrated="true"]')).toBeVisible();
 }
 
-test('v2 loads each essential exactly once, never the feed chain or Strava', async ({ page }) => {
+test('v2 loads each essential exactly once, never the feed chain', async ({ page }) => {
 	const seen = record(page);
 	await openV2(page);
 	await expect

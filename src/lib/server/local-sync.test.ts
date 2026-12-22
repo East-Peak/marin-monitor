@@ -73,6 +73,26 @@ describe('residential syncs on launchd', () => {
 		expect(read('.github/workflows/sync-keepalive.yml')).not.toContain(`sync-${job}.yml`);
 	});
 
+	it('vercel.json schedules exactly these crons', () => {
+		const { crons } = JSON.parse(read('vercel.json')) as { crons: { path: string }[] };
+		expect(crons.map((c) => c.path.replace('/api/cron/', ''))).toEqual([
+			'sync-activity',
+			'sync-police',
+			'sync-housing',
+			'sync-gas-prices',
+			'sync-ev-charging',
+			'sync-school-tuition',
+			'sync-fitness',
+			'sync-driveway',
+			'sync-composite',
+			'sync-lifestyle',
+			'sync-311',
+			'check-freshness',
+			'produce-news',
+			'sync-gg-alerts'
+		]);
+	});
+
 	it('coffee and cappuccino finish before the Monday composite cron reads them', () => {
 		// vercel.json: sync-composite at 14:00 UTC Monday = 06:00/07:00 Pacific.
 		expect(read('vercel.json')).toMatch(

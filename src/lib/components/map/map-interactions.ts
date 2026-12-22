@@ -148,30 +148,6 @@ export function bindLayerGroupClick(
 }
 
 // ---------------------------------------------------------------------------
-// Strava collision check
-// ---------------------------------------------------------------------------
-
-const STRAVA_CLICK_LAYERS = [
-	'strava-lines-ride',
-	'strava-lines-run',
-	'strava-pins',
-	'strava-pins-labels'
-] as const;
-
-/**
- * Returns true when the click point overlaps a visible Strava feature,
- * so that other click handlers can yield priority to SegmentLayer.
- */
-export function clickHitsVisibleStravaFeature(map: MapLibreMap, e: MapLayerMouseEvent): boolean {
-	const interactiveLayers = STRAVA_CLICK_LAYERS.filter((layerId) => {
-		if (!map.getLayer(layerId)) return false;
-		return map.getLayoutProperty(layerId, 'visibility') !== 'none';
-	});
-	if (interactiveLayers.length === 0) return false;
-	return map.queryRenderedFeatures(e.point, { layers: [...interactiveLayers] }).length > 0;
-}
-
-// ---------------------------------------------------------------------------
 // Town selection yields to inspection targets (dashboard spec §2.4, §4)
 // ---------------------------------------------------------------------------
 
@@ -263,11 +239,8 @@ export function bindCameraClick(map: MapLibreMap, onCamera: (id: string, name: s
 		const props = e.features?.[0]?.properties;
 		if (props?.itemId) onCamera(String(props.itemId), String(props.name ?? 'Camera'));
 	};
-	bindLayerGroupClick(map, CAMERA_PIN_LAYERS, (e) => {
-		if (!clickHitsVisibleStravaFeature(map, e)) open(e);
-	});
+	bindLayerGroupClick(map, CAMERA_PIN_LAYERS, open);
 	map.on('click', CAMERA_WEDGE_LAYER, (e: MapLayerMouseEvent) => {
-		if (clickHitsVisibleStravaFeature(map, e)) return;
 		if (clickHitsInspectionTarget(map, e, [CAMERA_WEDGE_LAYER])) return;
 		if (hitsVisible(map, e, TOWN_CLICK_LAYERS)) return;
 		open(e);
@@ -277,7 +250,6 @@ export function bindCameraClick(map: MapLibreMap, onCamera: (id: string, name: s
 /** A fire zone's inspector. A town circle inside the zone is the town's, never both. */
 export function bindFireZoneClick(map: MapLibreMap, onZone: (e: MapLayerMouseEvent) => void) {
 	map.on('click', FIRE_ZONE_LAYER, (e: MapLayerMouseEvent) => {
-		if (clickHitsVisibleStravaFeature(map, e)) return;
 		if (hitsVisible(map, e, TOWN_CLICK_LAYERS)) return;
 		onZone(e);
 	});
@@ -297,11 +269,8 @@ export function bindStoryPlaceClick(map: MapLibreMap, onStory: (id: string) => v
 		const id = e.features?.[0]?.properties?.itemId;
 		if (id) onStory(String(id));
 	};
-	bindLayerGroupClick(map, ['story-places-dot', 'story-places-hit-layer'], (e) => {
-		if (!clickHitsVisibleStravaFeature(map, e)) open(e);
-	});
+	bindLayerGroupClick(map, ['story-places-dot', 'story-places-hit-layer'], open);
 	bindLayerGroupClick(map, AREA_LAYERS, (e) => {
-		if (clickHitsVisibleStravaFeature(map, e)) return;
 		if (clickHitsInspectionTarget(map, e, UNDERLAYS)) return;
 		if (hitsVisible(map, e, TOWN_CLICK_LAYERS)) return;
 		open(e);
@@ -309,14 +278,13 @@ export function bindStoryPlaceClick(map: MapLibreMap, onStory: (id: string) => v
 }
 
 /**
- * Town selection by map click. It yields to Strava and to every inspection target,
+ * Town selection by map click. It yields to every inspection target,
  * so inspecting a pin, station or incident never changes the global town.
  */
 export function bindTownSelectionClick(map: MapLibreMap, onTownClick: (townSlug: string) => void) {
 	// One listener for both layers: a label over its circle is one click, and a second would clear it.
 	map.on('click', [...TOWN_CLICK_LAYERS], (e: MapLayerMouseEvent) => {
 		// A wedge, an area halo or a fire zone yields to towns, so it can't block one either.
-		if (clickHitsVisibleStravaFeature(map, e)) return;
 		if (clickHitsInspectionTarget(map, e, [...UNDERLAYS, FIRE_ZONE_LAYER])) return;
 		const slug = e.features?.[0]?.properties?.slug;
 		if (slug) onTownClick(String(slug));
@@ -324,13 +292,12 @@ export function bindTownSelectionClick(map: MapLibreMap, onTownClick: (townSlug:
 }
 
 /**
- * A click on nothing of ours (CAMDESEL1): no inspection target, town or Strava feature under
+ * A click on nothing of ours (CAMDESEL1): no inspection target or town under
  * it. The basemap's land and water don't count. MapLibre fires no click after a drag.
  */
 export function bindEmptyClick(map: MapLibreMap, onEmpty: () => void) {
 	map.on('click', (e: MapMouseEvent) => {
 		const at = e as MapLayerMouseEvent;
-		if (clickHitsVisibleStravaFeature(map, at)) return;
 		if (hitsVisible(map, at, [...INSPECTION_CLICK_LAYERS, ...TOWN_CLICK_LAYERS])) return;
 		onEmpty();
 	});

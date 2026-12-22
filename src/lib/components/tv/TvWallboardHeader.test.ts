@@ -1,13 +1,7 @@
 import { render } from '@testing-library/svelte';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { TV_SCREENS } from '$lib/config/tv';
 import TvWallboardHeader from './TvWallboardHeader.svelte';
-
-// Pins the mothballed state; tvScreens(true) pins the leaderboards screen.
-vi.mock('$lib/config/strava', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/config/strava')>()),
-	STRAVA_ENABLED: false
-}));
 
 const props = {
 	paused: false,
@@ -32,12 +26,6 @@ describe('TvWallboardHeader screen buttons', () => {
 				.querySelector('[data-screen-id][aria-current="true"]')
 				?.getAttribute('data-screen-id')
 		).toBe('map-county');
-	});
-
-	it('offers no Strava screen while Strava is mothballed', () => {
-		const { container } = render(TvWallboardHeader, { props: { ...props, carouselIdx: 0 } });
-		expect(container.querySelector('[data-screen-id="leaderboards"]')).toBeNull();
-		expect(container.innerHTML).not.toMatch(/strava|leaderboard/i);
 	});
 
 	it('the active id follows the carousel', () => {

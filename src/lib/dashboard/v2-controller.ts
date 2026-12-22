@@ -14,7 +14,6 @@ import { gasPriceStore } from '$lib/stores/gas-prices';
 import { evChargingStore } from '$lib/stores/ev-charging';
 import { coffeeIndexStore } from '$lib/stores/coffee';
 import { fitnessStore } from '$lib/stores/fitness';
-import { loadStravaData } from '$lib/stores/strava';
 import { fetchGasPriceDataWithStatus } from '$lib/api/marin/gas-prices';
 import { fetchEvChargingDataWithStatus } from '$lib/api/marin/ev-charging';
 import { fetchCoffeeIndexDataWithStatus } from '$lib/api/marin/coffee';
@@ -190,22 +189,6 @@ function essentialDatasets(places: PlaceStores): DatasetDef[] {
 		})
 	];
 }
-
-/** Full inventories: loaded only on browse. Nothing in D1 browses Strava (§13.9). */
-export const INVENTORY_DATASETS: readonly DatasetDef[] = [
-	dataset<null>({
-		id: 'strava',
-		name: 'Strava',
-		tier: 'inventory',
-		load: async (signal) => {
-			await loadStravaData({ signal });
-			return { ok: true, data: null, dataSource: 'live' };
-		},
-		commit: () => {},
-		observedAtOf: () => null,
-		maxAgeMs: null
-	})
-];
 
 /** Getting Around's details (§13.7): loaded through ensure() when the section opens, then each cycle. */
 function detailDatasets(
@@ -609,8 +592,7 @@ export function createDashboardV2Controller(deps: ControllerDeps): DashboardV2Co
 		...detailDatasets(airport, traffic),
 		...outdoorsDatasets(outdoors),
 		...costDatasets(cost),
-		...civicDatasets(civic),
-		...INVENTORY_DATASETS
+		...civicDatasets(civic)
 	];
 	const registry = createDatasetRegistry(defs, deps.signal, { deadlineMs: deps.deadlineMs });
 	const earthquakes = writable<NewsItem[]>([]);

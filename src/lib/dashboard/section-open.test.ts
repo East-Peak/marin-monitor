@@ -22,7 +22,7 @@ describe('createSectionOpenState', () => {
 		const s = createSectionOpenState(prefsStore());
 		expect(openIds(get(s.open))).toEqual([]);
 	});
-	it('desktop opens all but Strava; phone opens none', () => {
+	it('desktop opens all; phone opens none', () => {
 		const desk = createSectionOpenState(prefsStore());
 		desk.resolve('', 1440);
 		expect(openIds(get(desk.open))).toEqual([
@@ -54,10 +54,10 @@ describe('createSectionOpenState', () => {
 	it('a toggle saves an explicit choice and wins over a transient open', () => {
 		const prefs = prefsStore();
 		const s = createSectionOpenState(prefs);
-		s.resolve('#strava', 1440);
-		s.toggle('strava');
-		expect(prefs.setOpen).toHaveBeenCalledWith('strava', false);
-		expect(get(s.open).strava).toBe(false);
+		s.resolve('#events', 900);
+		s.toggle('events');
+		expect(prefs.setOpen).toHaveBeenCalledWith('events', false);
+		expect(get(s.open).events).toBe(false);
 		s.toggle('news');
 		expect(prefs.setOpen).toHaveBeenLastCalledWith('news', false);
 	});

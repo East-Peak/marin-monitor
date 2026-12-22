@@ -1,7 +1,5 @@
 // src/lib/config/tv.ts
 
-import { STRAVA_ENABLED } from './strava';
-
 export type ScreenType = 'map' | 'hero' | 'anchor' | 'card';
 
 /** TV carousel screen identifiers */
@@ -23,7 +21,6 @@ export type TvScreenId =
 	| 'driveway'
 	| '311-photos'
 	| 'community'
-	| 'leaderboards'
 	| 'conditions'
 	| 'outdoors';
 
@@ -37,7 +34,7 @@ export interface TvScreenConfig {
 	mapViewId?: string;
 }
 
-const ALL_TV_SCREENS: TvScreenConfig[] = [
+export const TV_SCREENS: TvScreenConfig[] = [
 	// Cluster: The Map
 	{
 		id: 'map-county',
@@ -169,13 +166,6 @@ const ALL_TV_SCREENS: TvScreenConfig[] = [
 		durationMs: 20_000,
 		screenType: 'anchor'
 	},
-	{
-		id: 'leaderboards',
-		name: 'Strava Leaderboards',
-		description: 'KOM and QOM records',
-		durationMs: 20_000,
-		screenType: 'anchor'
-	},
 	// Cluster: Conditions
 	{
 		id: 'conditions',
@@ -193,28 +183,11 @@ const ALL_TV_SCREENS: TvScreenConfig[] = [
 	}
 ];
 
-/** The carousel, without the Strava leaderboards screen while Strava is off. */
-export function tvScreens(stravaEnabled: boolean): TvScreenConfig[] {
-	return ALL_TV_SCREENS.filter((screen) => stravaEnabled || screen.id !== 'leaderboards');
-}
-
-export const TV_SCREENS: TvScreenConfig[] = tvScreens(STRAVA_ENABLED);
 export const TV_REFRESH_INTERVAL_MS = 3 * 60 * 1000; // 3 minutes
 export const CURSOR_HIDE_MS = 5_000;
 
 /** Chyron ticker category badges and colors */
-export type TickerCategory =
-	| 'WX'
-	| 'PD'
-	| 'LW'
-	| 'FI'
-	| 'EQ'
-	| 'TD'
-	| 'GG'
-	| 'CV'
-	| 'KOM'
-	| '311'
-	| 'IDX';
+export type TickerCategory = 'WX' | 'PD' | 'LW' | 'FI' | 'EQ' | 'TD' | 'GG' | 'CV' | '311' | 'IDX';
 export type TickerStatus = 'normal' | 'elevated' | 'critical';
 
 export interface TickerItem {
@@ -262,7 +235,6 @@ export const CATEGORY_COLORS: Record<TickerCategory, string> = {
 	TD: '#22d3ee', // cyan (tides)
 	GG: '#facc15', // yellow (transit)
 	CV: '#34d399', // green (civic)
-	KOM: '#fc4c02', // Strava orange (KOM/QOM)
 	'311': '#ff6b35',
 	IDX: '#6366f1' // indigo (index data)
 };

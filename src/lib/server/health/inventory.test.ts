@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STRAVA_ENABLED } from '$lib/config/strava';
-import {
-	ACCEPTED_EXCEPTIONS,
-	KNOWN_SUBSOURCE_FAILURES,
-	SOURCE_INVENTORY,
-	acceptedExceptions,
-	sourceInventory
-} from './inventory';
+import { ACCEPTED_EXCEPTIONS, KNOWN_SUBSOURCE_FAILURES, SOURCE_INVENTORY } from './inventory';
 
 // The inventory is the contract for "what must be healthy". Dropping a source
 // is the cheapest way to make /api/health go green, so every name is pinned.
@@ -39,26 +32,8 @@ const EXPECTED_SOURCES = [
 ];
 
 describe('SOURCE_INVENTORY', () => {
-	it('lists exactly the expected sources, in order, and follows the Strava switch', () => {
-		expect(sourceInventory(false).map((s) => s.name)).toEqual(EXPECTED_SOURCES);
-		expect(SOURCE_INVENTORY).toEqual(sourceInventory(STRAVA_ENABLED));
-	});
-
-	it('watches the two Strava sources, after EV Charging, only while Strava is on', () => {
-		expect(sourceInventory(false).map((s) => s.name)).toEqual(EXPECTED_SOURCES);
-		const on = sourceInventory(true).map((s) => s.name);
-		expect(on).toEqual([
-			...EXPECTED_SOURCES.slice(0, EXPECTED_SOURCES.indexOf('EV Charging') + 1),
-			'Strava Segments',
-			'Strava Events',
-			...EXPECTED_SOURCES.slice(EXPECTED_SOURCES.indexOf('EV Charging') + 1)
-		]);
-		const strava = sourceInventory(true).filter((s) => s.name.startsWith('Strava'));
-		expect(strava.map((s) => [s.blobKey, s.observedAt])).toEqual([
-			['strava-segments.json', 'content'],
-			['strava-events.json', 'content']
-		]);
-		expect(Object.isFrozen(sourceInventory(true))).toBe(true);
+	it('lists exactly the expected sources, in order', () => {
+		expect(SOURCE_INVENTORY.map((s) => s.name)).toEqual(EXPECTED_SOURCES);
 	});
 
 	it('is frozen, including each entry', () => {
@@ -165,34 +140,8 @@ describe('KNOWN_SUBSOURCE_FAILURES', () => {
 });
 
 describe('ACCEPTED_EXCEPTIONS', () => {
-	it('accepts nothing with Strava off, and follows the Strava switch', () => {
-		expect(acceptedExceptions(false)).toEqual([]);
-		expect(ACCEPTED_EXCEPTIONS).toEqual(acceptedExceptions(STRAVA_ENABLED));
+	it('accepts nothing', () => {
+		expect(ACCEPTED_EXCEPTIONS).toEqual([]);
 		expect(Object.isFrozen(ACCEPTED_EXCEPTIONS)).toBe(true);
-	});
-
-	it('restores the G0 decisions (2026-09-29) with Strava on, each for one condition, expiring 2026-12-31', () => {
-		expect(acceptedExceptions(true).map((e) => [e.name, e.condition])).toEqual([
-			['Strava Segments', 'stale'],
-			['Strava Events', 'stale']
-		]);
-		for (const exception of acceptedExceptions(true)) {
-			expect(exception.expiresAt).toBe('2026-12-31T23:59:59.000Z');
-			expect(exception.reason).not.toBe('');
-			expect(exception.approvedBy).not.toBe('');
-		}
-		expect(Object.isFrozen(acceptedExceptions(true))).toBe(true);
-	});
-
-	it('only names real sources or declared subsource failures', () => {
-		for (const enabled of [false, true]) {
-			const known = new Set([
-				...sourceInventory(enabled).map((s) => s.name),
-				...KNOWN_SUBSOURCE_FAILURES.map((f) => f.name)
-			]);
-			for (const exception of acceptedExceptions(enabled)) {
-				expect(known.has(exception.name)).toBe(true);
-			}
-		}
 	});
 });

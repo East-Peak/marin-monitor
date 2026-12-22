@@ -13,7 +13,6 @@ const fetchers = vi.hoisted(() => ({
 	ev: vi.fn(),
 	coffee: vi.fn(),
 	fitness: vi.fn(),
-	strava: vi.fn(),
 	health: vi.fn(),
 	airport: vi.fn(),
 	traffic: vi.fn(),
@@ -48,10 +47,6 @@ vi.mock('$lib/api/marin/coffee', async (orig) => ({
 vi.mock('$lib/api/marin/fitness', async (orig) => ({
 	...(await orig<object>()),
 	fetchFitnessDataWithStatus: fetchers.fitness
-}));
-vi.mock('$lib/stores/strava', async (orig) => ({
-	...(await orig<object>()),
-	loadStravaData: fetchers.strava
 }));
 vi.mock('$lib/api/marin/health-report', async (orig) => ({
 	...(await orig<object>()),
@@ -333,16 +328,6 @@ describe('createDashboardV2Controller', () => {
 			expect(policy!.maxAgeDays).toBe(maxAgeDays);
 			expect(policy!.observedAt).toBe('content'); // = the payload's lastSuccessfulScrapeAt
 		}
-	});
-
-	it('never runs Strava except through ensure', async () => {
-		const c = controller();
-		await c.start();
-		clock += 10 * 60_000;
-		await c.refresh();
-		expect(fetchers.strava).not.toHaveBeenCalled();
-		await c.ensure('strava');
-		expect(fetchers.strava).toHaveBeenCalledTimes(1);
 	});
 
 	it('deduplicates: start twice, an early refresh and a refresh during a cycle make no extra requests', async () => {

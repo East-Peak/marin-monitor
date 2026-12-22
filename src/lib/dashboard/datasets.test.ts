@@ -133,14 +133,14 @@ describe('createDatasetRegistry', () => {
 
 	it('inventories load only when ensured, then refresh with their tier', async () => {
 		const gas = def('gas');
-		const strava = def('strava', 'inventory');
-		const r = createDatasetRegistry([gas.d, strava.d], new AbortController().signal);
+		const browse = def('browse', 'inventory');
+		const r = createDatasetRegistry([gas.d, browse.d], new AbortController().signal);
 		await r.refresh('essential');
 		await r.refresh('inventory');
-		expect(strava.load).not.toHaveBeenCalled();
-		await r.ensure('strava');
+		expect(browse.load).not.toHaveBeenCalled();
+		await r.ensure('browse');
 		await r.refresh('inventory');
-		expect(strava.load).toHaveBeenCalledTimes(2);
+		expect(browse.load).toHaveBeenCalledTimes(2);
 	});
 
 	it('details load only when ensured, then refresh with their tier (Getting Around, §13.7)', async () => {
