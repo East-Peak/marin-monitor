@@ -14,6 +14,8 @@ const key = (/** @type {string} */ job) => `${PREFIX}${job}.json`;
 /** Jobs that run every few hours or oftener: one miss mends itself, so the third in a row alerts. */
 const FREQUENT = new Set(['311', 'activity', 'gas-prices', 'gg-alerts', 'news', 'police']);
 const TRIES = 3;
+/** Half of what `job-report.ts` allows, so the write still fits. */
+const READ_MS = 1500;
 
 /** @typedef {{ failures: number, since: string, last: string }} Record */
 /** @typedef {Record & { job: string, alert: boolean }} FailingJob */
@@ -26,11 +28,13 @@ const TRIES = 3;
 export async function recordJobRun(job, ok, { token, now = new Date() }) {
 	if (ok) return del(key(job), { token }); // no file, no error
 	const last = now.toISOString();
-	/** @type {Record | null} An unreadable count must not start over: call it enough to alert. */
-	const before = await readStoredFile(key(job), token).catch(() => ({
-		failures: TRIES - 1,
-		since: last
-	}));
+	// A count that is unreadable or slow must not start over: call it enough to alert.
+	const enough = { failures: TRIES - 1, since: last };
+	/** @type {Record | null} */
+	const before = await Promise.race([
+		readStoredFile(key(job), token).catch(() => enough),
+		new Promise((resolve) => setTimeout(resolve, READ_MS, enough))
+	]);
 	const record = { failures: (before?.failures ?? 0) + 1, since: before?.since ?? last, last };
 	await put(key(job), JSON.stringify(record), {
 		access: 'private',

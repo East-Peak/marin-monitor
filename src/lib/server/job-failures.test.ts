@@ -54,6 +54,16 @@ describe('the failed-job list', () => {
 		expect(await alerts()).toEqual([true]);
 	});
 
+	it('does not wait on a slow count: the failure is written inside the job’s time', async () => {
+		vi.useFakeTimers();
+		vi.spyOn(store.sdk, 'head').mockReturnValueOnce(new Promise<never>(() => {}));
+		const done = fail('gas-prices', 4);
+		await vi.advanceTimersByTimeAsync(1500);
+		vi.useRealTimers();
+		await done;
+		expect(JSON.parse(store.files.get('job-failures/gas-prices.json')!).failures).toBe(3);
+	});
+
 	it('alerts at once when the earlier count cannot be read, rather than starting it over', async () => {
 		await fail('gas-prices', 4);
 		store.breakReads('job-failures/gas-prices.json', 'download is a 503');
