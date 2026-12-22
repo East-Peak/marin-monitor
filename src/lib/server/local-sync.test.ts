@@ -64,7 +64,12 @@ describe('residential syncs on launchd', () => {
 
 	it('gives residential jobs the blob token only, never the scrape proxy', () => {
 		expect(runner).toMatch(/unset SCRAPE_PROXY_URL SCRAPE_PROXY_SECRET/);
-		expect(runner).toMatch(/grep '\^BLOB_READ_WRITE_TOKEN='/);
+		// The token comes from 1Password through a pointer file that names it and nothing else.
+		expect(runner).toMatch(/--env-file scripts\/launchd\/sync\.env\.op/);
+		expect(read('scripts/launchd/sync.env.op').trim().split('\n')).toEqual([
+			'BLOB_READ_WRITE_TOKEN=op://marin-monitor/blob-read-write-token/credential'
+		]);
+		expect(runner).not.toContain('.env.local');
 		expect(runner).not.toMatch(/source .*\.env/);
 	});
 
@@ -139,7 +144,7 @@ describe('residential syncs on launchd', () => {
 		);
 	});
 
-	it('fails loudly when .env.local has no blob token', () => {
+	it('fails loudly when 1Password returns no blob token', () => {
 		expect(runner).toMatch(
 			/\[\[ -n "\$BLOB_READ_WRITE_TOKEN" \]\] \|\| \{ echo .*BLOB_READ_WRITE_TOKEN.*; exit 1; \}/
 		);
