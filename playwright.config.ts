@@ -27,6 +27,8 @@ const LIFESTYLE_ENV = {
  */
 const PHONE = /@phone/;
 const PHONE_PORT = 4176;
+/** The quick check that every map draws, against the phone server's seeded data. */
+const MAP_DRAWS_SPEC = /map-draws\.spec\.ts/;
 export const PHONE_NEWS = 'tests/e2e/fixtures/.phone-news.json';
 const PHONE_ALERTS = 'tests/e2e/fixtures/.phone-alerts.json';
 
@@ -45,7 +47,7 @@ export default defineConfig({
 		{
 			name: 'chromium',
 			use: { ...devices['Desktop Chrome'] },
-			testIgnore: [SSR_SPEC, LIFESTYLE_SPEC],
+			testIgnore: [SSR_SPEC, LIFESTYLE_SPEC, MAP_DRAWS_SPEC],
 			grepInvert: PHONE
 		},
 		{
@@ -59,6 +61,11 @@ export default defineConfig({
 			use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${SSR_PORT}` },
 			testMatch: SSR_SPEC,
 			grepInvert: PHONE
+		},
+		{
+			name: 'map-draws',
+			use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${PHONE_PORT}` },
+			testMatch: MAP_DRAWS_SPEC
 		},
 		{
 			name: 'phone-webkit',
