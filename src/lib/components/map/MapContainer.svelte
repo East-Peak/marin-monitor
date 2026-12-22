@@ -12,9 +12,11 @@
 		children?: Snippet;
 		/** Open on this camera instead of the county fit (/map's URL view, MAPX3). Read once. */
 		initialView?: { zoom: number; lat: number; lng: number } | null;
+		/** The map cannot draw: no WebGL2, or its first style would not load. Slow is not failed. */
+		onfail?: () => void;
 	}
 
-	let { children, initialView = null }: Props = $props();
+	let { children, initialView = null, onfail }: Props = $props();
 
 	let container: HTMLDivElement;
 	let map: MapLibreMap | null = $state(null);
@@ -34,7 +36,7 @@
 		mapReady
 	});
 
-	onMount(async () => {
+	async function start() {
 		// Dynamic import to avoid SSR issues with WebGL
 		const maplibregl = await import('maplibre-gl');
 		// MapLibre 6 cannot find its worker under a bundler on its own. Its guide says ?worker&url, but
@@ -60,6 +62,13 @@
 
 		map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
+		map.on('error', ({ error }) => {
+			// Listening replaces MapLibre's own console report.
+			console.error(error);
+			// No style yet: it is the style that failed, not a tile, a sprite or a later theme.
+			if (!map?.getStyle()) onfail?.();
+		});
+
 		map.on('load', () => {
 			if (map && !view) fitMarinOverview(map, 0);
 			mapReady.set(true);
@@ -71,6 +80,13 @@
 			if (nextStyle === currentMapStyle) return;
 			currentMapStyle = nextStyle;
 			map.setStyle(nextStyle);
+		});
+	}
+
+	onMount(() => {
+		start().catch((err: unknown) => {
+			console.error(err);
+			onfail?.();
 		});
 	});
 

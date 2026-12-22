@@ -69,6 +69,7 @@
 	let mapFull = $state(false);
 	/** The map's visible bounds once settled: a loaded `?cam` link's sequence (CAMVIEW1). */
 	let visible = $state<Bounds | null>(null);
+	let mapFailed = $state(false);
 	/** The first full read cycle has landed (the seed has been refreshed). */
 	let readsSettled = $state(false);
 	const mapSource = controller
@@ -169,6 +170,7 @@
 				}}
 				onexit={() => goto('/')}
 				onvisible={(b) => (visible = b)}
+				onfail={() => (mapFailed = true)}
 				{readsSettled}
 			/>
 		{:else}
@@ -197,6 +199,7 @@
 	now={$clock}
 	headings={controller?.camHeadings}
 	{visible}
+	{mapFailed}
 	camsShown={layers.cams ?? false}
 	mapPage
 />

@@ -50,3 +50,41 @@ describe('GET /api/cron/sync-311 never stamps a fresh time on a non-answer (map 
 		expect(put).toHaveBeenCalledTimes(1);
 	});
 });
+
+describe('GET /api/cron/sync-311 stores photos, and only photos', () => {
+	const link = 'https://seeclickfix.com/photo.jpeg';
+	const sync = async (page: Response, image_full = link) => {
+		put.mockReset();
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const issues = [{ id: 7, media: { image_full, image_square_100x100: null } }];
+		const asked = vi.fn(async (_url: string | URL) => page);
+		vi.stubGlobal('fetch', asked);
+		fetchWithTimeout.mockImplementation(async (url: string) =>
+			url.includes('/api/v2/issues') ? new Response(JSON.stringify({ issues })) : asked(url)
+		);
+		const res = await call();
+		vi.unstubAllGlobals();
+		expect(res.status).toBe(200);
+		return { asked, photos: put.mock.calls.filter(([key]) => key.startsWith('311-images/')) };
+	};
+
+	it('stores a photo under its own type', async () => {
+		const headers = { 'content-type': 'image/png' };
+		const { photos } = await sync(new Response(new Uint8Array(500), { headers }));
+		expect(photos).toHaveLength(1);
+		expect(photos[0][0]).toBe('311-images/7-full.jpg');
+		expect(photos[0][2]).toMatchObject({ contentType: 'image/png' });
+	});
+
+	it('stores no web page, and still writes the issues', async () => {
+		const headers = { 'content-type': 'text/html' };
+		const { photos } = await sync(new Response('<script></script>'.repeat(20), { headers }));
+		expect(photos).toEqual([]);
+		expect(put).toHaveBeenCalledTimes(1);
+	});
+
+	it('never asks an address that is not SeeClickFix’s', async () => {
+		const { asked } = await sync(new Response('x'), 'http://169.254.169.254/latest/meta-data/');
+		expect(asked).not.toHaveBeenCalled();
+	});
+});

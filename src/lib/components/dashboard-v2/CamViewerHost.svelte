@@ -25,11 +25,20 @@
 		 * cameras in view at load). Absent on the dashboard, whose links step the whole wall.
 		 */
 		visible?: Bounds | null;
+		/** /map's map cannot draw: a loaded link steps the whole wall, as on the dashboard. */
+		mapFailed?: boolean;
 		/** /map's Cameras layer is on: with it off, no camera is in view but the one asked for. */
 		camsShown?: boolean;
 		mapPage?: boolean;
 	}
-	let { now, headings, visible = null, camsShown = true, mapPage = false }: Props = $props();
+	let {
+		now,
+		headings,
+		visible = null,
+		mapFailed = false,
+		camsShown = true,
+		mapPage = false
+	}: Props = $props();
 
 	const supported = new Set(viewerCameras().map((c) => c.id));
 	const url = $derived(currentUrl());
@@ -46,7 +55,9 @@
 	});
 
 	// /map's loaded link: its sequence is fixed once, from the cameras in view at load.
-	const waiting = $derived(mapPage && mark !== null && mark.seq === null && mark.from === 'link');
+	const waiting = $derived(
+		mapPage && !mapFailed && mark !== null && mark.seq === null && mark.from === 'link'
+	);
 	$effect(() => {
 		if (!routed || !waiting || !visible || !mark) return;
 		const ids = mapSequence(camsShown ? visible : null, mark.id).map((s) => s.cam.id);
