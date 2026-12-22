@@ -89,6 +89,34 @@ describe('GET /api/data/lifestyle', () => {
 		expect(body.households[0].highlights).toEqual([]);
 	});
 
+	it('is never cached past an offer that ended while the read was in flight', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const store = await import('$lib/server/lifestyle/read');
+		const late = new Date('2027-01-01T08:00:01.000Z'); // just past midnight in Marin
+		const judged = new Date('2027-01-01T07:59:59.500Z');
+		const cited = {
+			class: 'cited',
+			availability: 'ok',
+			validUntil: '2026-12-31'
+		};
+		const spy = vi.spyOn(store, 'readLifestyleDoc').mockImplementation(async () => {
+			vi.setSystemTime(late);
+			return {
+				current: { budgets: [], anchors: [{ inputs: [cited] }], computedAt: judged.toISOString() },
+				history: [],
+				readAt: judged
+			} as any;
+		});
+		try {
+			Object.assign(env, { LIFESTYLE_INDEX: 'on', LIFESTYLE_FIXTURE: fixture });
+			const res = await GET({} as any);
+			expect(res.headers.get('cache-control')).toBe('private, no-store');
+		} finally {
+			spy.mockRestore();
+			vi.useRealTimers();
+		}
+	});
+
 	it('is a short-cached 503 when the index cannot be read', async () => {
 		env.LIFESTYLE_INDEX = 'on';
 		const res = await GET({} as any);

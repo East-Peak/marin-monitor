@@ -103,6 +103,47 @@ describe('/cost/[town]', () => {
 		expect(data.highlights?.find((h) => h.rule === 'rank')?.key).toBe('rank:business');
 	});
 
+	it('is cached no longer than any household its highlights compare against', async () => {
+		const ending = join(dir, 'ending.json');
+		const budgets = SHEETS.map((s) => priceSheet(s, reads, NOW)).map((b) => ({
+			...b,
+			// Only Ross carries an end that is minutes away.
+			lines: b.lines.map((l) => ({
+				...l,
+				inputs: l.inputs.map((i) =>
+					b.town === 'ross' && i.class === 'cited' ? { ...i, validUntil: '2026-10-20' } : i
+				)
+			}))
+		}));
+		const at = NOW.toISOString();
+		const current = {
+			schema: 1,
+			runId: 'r',
+			computedAt: at,
+			lastSuccessfulScrapeAt: at,
+			anchors: [],
+			budgets
+		};
+		await writeFile(ending, JSON.stringify({ current, history: [] }));
+		Object.assign(env, { LIFESTYLE_INDEX: 'on', LIFESTYLE_FIXTURE: ending });
+		vi.useFakeTimers({ toFake: ['Date'] });
+		try {
+			vi.setSystemTime(new Date('2026-10-21T06:55:00.000Z'));
+			// With no highlights, the page shows its own household alone.
+			const alone = event('mill-valley');
+			await load(alone.ev);
+			expect(alone.headers['Cache-Control']).toMatch(/^public, s-maxage=600,/);
+			env.LIFESTYLE_HIGHLIGHTS = 'on';
+			const compared = event('mill-valley');
+			await load(compared.ev);
+			expect(compared.headers['Cache-Control']).toMatch(
+				/^public, s-maxage=(29\d|300), stale-while-revalidate=0$/
+			);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('says the whole budget is out of date when no run has succeeded within ten days', async () => {
 		Object.assign(env, { LIFESTYLE_INDEX: 'on', LIFESTYLE_FIXTURE: fixture });
 		vi.useFakeTimers({ toFake: ['Date'] });
