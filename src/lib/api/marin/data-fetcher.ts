@@ -79,9 +79,10 @@ export function createDataFetcherWithStatus<T>(
 export function createDataFetcher<T>(
 	endpoint: string,
 	serviceId: string,
-	fallback: T
+	fallback: T,
+	shape?: (body: unknown, response: Response) => T
 ): (options?: OwnerOptions) => Promise<T> {
-	const withStatus = createDataFetcherWithStatus<T>(endpoint, serviceId, fallback);
+	const withStatus = createDataFetcherWithStatus<T>(endpoint, serviceId, fallback, shape);
 	return async (options: OwnerOptions = {}): Promise<T> => {
 		const result = await withStatus(options);
 		return result.ok ? result.data : result.fallback;

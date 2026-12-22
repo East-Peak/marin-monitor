@@ -41,7 +41,8 @@ export interface AirportWeather {
 	dewpoint: number;
 	fogRisk: boolean;
 	rawMetar: string;
-	observationTime: string;
+	/** Null when the report gives no time of its own. */
+	observationTime: string | null;
 }
 
 export interface AirportForecastNote {

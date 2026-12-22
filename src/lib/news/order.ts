@@ -21,6 +21,12 @@ export function compareKnownNewest(a: Instant, b: Instant): number {
 	return 0;
 }
 
+/** For event lists: known times soonest first, unknown ones after them. */
+export function compareSoonest(a: { timestamp: Instant }, b: { timestamp: Instant }): number {
+	if (known(a.timestamp) && known(b.timestamp)) return a.timestamp - b.timestamp;
+	return compareKnownNewest(a.timestamp, b.timestamp);
+}
+
 /** For NewsItem-like values (`timestamp`, NaN when unknown). */
 export function compareByTimestamp(a: { timestamp: Instant }, b: { timestamp: Instant }): number {
 	return compareKnownNewest(a.timestamp, b.timestamp);

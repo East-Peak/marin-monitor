@@ -5,7 +5,15 @@
 import type { NewsItem } from '$lib/types';
 import { stripHtml, safeFetch, fetchLastModified, parseXml } from '../shared';
 import type { EventPageConfig, LiveScrape } from './types';
-import { buildItem, getTagText, flattenJsonLdEvents, buildEventTitle } from './helpers';
+import {
+	buildItem,
+	getTagText,
+	flattenJsonLdEvents,
+	buildEventTitle,
+	resolveAnnualMonthDay
+} from './helpers';
+import { printedInstant } from '../pacific-dates';
+import { compareSoonest } from '$lib/news/order';
 import { pacificDate, parsePacificWallTime } from '$lib/dashboard/pacific-time';
 
 export async function parseRssFeed(
@@ -202,11 +210,7 @@ export async function parseJsonLdEventPage(
 						source: config.source,
 						title: stripHtml((event.name as string) || 'Upcoming event'),
 						link: (event.url as string) || config.url,
-						pubDate:
-							at ||
-							(event.startDate as string) ||
-							(event.endDate as string) ||
-							new Date().toISOString(),
+						pubDate: at || (event.startDate as string) || (event.endDate as string),
 						description: stripHtml((event.description as string) || ''),
 						content: stripHtml(
 							[
@@ -232,11 +236,11 @@ export async function parseJsonLdEventPage(
 				);
 			})
 			.filter((item): item is NewsItem => item !== null)
-			// A date-only show lasts all of its Pacific day (Codex NEWSPIN1 #5).
+			// A date-only show lasts all of its Pacific day (Codex NEWSPIN1 #5); an undated one stays.
 			.filter((item) =>
-				item.startDay ? item.startDay >= today : item.timestamp >= now - 24 * 60 * 60 * 1000
+				item.startDay ? item.startDay >= today : !(item.timestamp < now - 24 * 60 * 60 * 1000)
 			)
-			.sort((a, b) => a.timestamp - b.timestamp)
+			.sort(compareSoonest)
 			.slice(0, limit)
 	);
 }
@@ -279,6 +283,14 @@ export async function parseSinglePageItem(
 	return item ? [item] : [];
 }
 
+/** A race page's JSON-LD date: a bare date is that Pacific day; a time is read as `jsonLdStart` does. */
+function eventInstant(value: unknown): Date | null {
+	if (typeof value !== 'string') return null;
+	if (!/T\d/.test(value)) return printedInstant(value);
+	const { at } = jsonLdStart(value);
+	return at ? new Date(at) : null;
+}
+
 export async function parseEventPage(config: EventPageConfig, now: number): Promise<LiveScrape> {
 	const {
 		source,
@@ -293,10 +305,12 @@ export async function parseEventPage(config: EventPageConfig, now: number): Prom
 		datePatterns = [],
 		regPatterns = [],
 		regLinkPattern,
-		fallbackDate,
+		usualDay,
 		description: staticDesc,
 		verification = 'community'
 	} = config;
+
+	const fallbackDate = usualDay && resolveAnnualMonthDay(usualDay.date, now, usualDay.time);
 
 	let html: string;
 	try {
@@ -335,14 +349,15 @@ export async function parseEventPage(config: EventPageConfig, now: number): Prom
 			const events = flattenJsonLdEvents(parsed);
 			if (events.length > 0) {
 				const event = events[0];
+				const date = eventInstant(event.startDate) ?? eventInstant(event.endDate);
 				const hasReg = regPatterns.some((p) => p.test(html));
 				const item = buildItem(
 					{
 						category,
 						source,
-						title: buildEventTitle(eventName, event.startDate, hasReg),
+						title: buildEventTitle(eventName, date, hasReg),
 						link: (event.url as string) || url,
-						pubDate: (event.startDate as string) || (event.endDate as string),
+						pubDate: date,
 						description: stripHtml((event.description as string) || '') || staticDesc,
 						verification,
 						town,
@@ -362,17 +377,9 @@ export async function parseEventPage(config: EventPageConfig, now: number): Prom
 
 	// Regex fallback
 	const pageText = stripHtml(html);
-	let extractedDate = fallbackDate;
-	for (const pattern of datePatterns) {
-		const m = pageText.match(pattern);
-		if (m) {
-			const parsed = new Date(m[1]);
-			if (Number.isFinite(parsed.getTime())) {
-				extractedDate = m[1];
-				break;
-			}
-		}
-	}
+	const printed = datePatterns.map((pattern) => pageText.match(pattern)?.[1]);
+	const extractedDate =
+		printed.map((text) => (text ? printedInstant(text) : null)).find(Boolean) ?? fallbackDate;
 
 	const hasReg = regPatterns.some((p) => p.test(html));
 	let link = url;

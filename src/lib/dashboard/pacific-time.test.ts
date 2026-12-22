@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	formatAsOf,
 	pacificDate,
+	pacificDayEnd,
 	pacificMidnightAfter,
 	parsePacificWallTime
 } from './pacific-time';
@@ -32,5 +33,22 @@ describe('pacific time', () => {
 		expect(formatAsOf(Date.parse('2026-09-29T14:53:00Z'), now)).toBe('7:53 AM');
 		expect(formatAsOf(Date.parse('2026-09-28T14:53:00Z'), now)).toBe('Sep 28, 7:53 AM');
 		expect(formatAsOf(Date.parse('2026-09-29T14:53:00Z'), now)).not.toMatch(/live|just now/i);
+	});
+});
+
+describe('pacificDayEnd', () => {
+	it.each([
+		['2026-12-31', '2027-01-01T08:00:00.000Z'],
+		['2026-07-04', '2026-07-05T07:00:00.000Z'],
+		// The clocks change during these days.
+		['2026-03-08', '2026-03-09T07:00:00.000Z'],
+		['2026-11-01', '2026-11-02T08:00:00.000Z']
+	])('%s ends at the next midnight in Marin', (day, end) => {
+		expect(new Date(pacificDayEnd(day)).toISOString()).toBe(end);
+	});
+
+	it('is NaN for anything but a real calendar day', () => {
+		for (const day of ['', '2026-02-31', '2026-13-01', 'Dec 31, 2026', '2026-12-31T00:00:00Z'])
+			expect(pacificDayEnd(day)).toBeNaN();
 	});
 });

@@ -4,9 +4,12 @@
  * prep sports hubs, and Redwood Bark sports RSS.
  */
 import type { NewsItem } from '$lib/types';
+import { PACIFIC } from '$lib/dashboard/pacific-time';
+import { compareSoonest } from '$lib/news/order';
 import { stripHtml, safeFetch, parseHtml } from '../shared';
+import { pacificAt, printedDate, printedInstant } from '../pacific-dates';
 import type { LiveScrape, SourceConfig } from './types';
-import { buildItem, buildPacificsScheduleUrl, inferLikelyCalendarYear } from './helpers';
+import { buildItem, buildPacificsScheduleUrl, inferLikelyCalendarYear, raceDay } from './helpers';
 import { parseRssFeed, parseSinglePageItem } from './parsers';
 
 const PREP_HUBS: SourceConfig[] = [
@@ -117,8 +120,8 @@ export async function scrapePacificsSchedule(now: number): Promise<LiveScrape> {
 			const dateMatch = dateText.match(/(\d{1,2}\/\d{1,2}\/\d{4})\s*(\d{1,2}:\d{2}\s*(?:AM|PM))/i);
 			if (!dateMatch) continue;
 
-			const gameDate = new Date(`${dateMatch[1]} ${dateMatch[2]}`);
-			if (!Number.isFinite(gameDate.getTime())) continue;
+			const gameDate = printedInstant(`${dateMatch[1]} ${dateMatch[2]}`);
+			if (!gameDate) continue;
 
 			// Extract event link if present
 			const eventLink = cell.querySelector('a[href*="eventid="]');
@@ -129,12 +132,9 @@ export async function scrapePacificsSchedule(now: number): Promise<LiveScrape> {
 					).toString()
 				: scheduleUrl;
 
-			const dayStr = gameDate.toLocaleDateString('en-US', {
-				weekday: 'short',
-				month: 'short',
-				day: 'numeric'
-			});
+			const dayStr = raceDay(gameDate);
 			const timeStr = gameDate.toLocaleTimeString('en-US', {
+				timeZone: PACIFIC,
 				hour: 'numeric',
 				minute: '2-digit'
 			});
@@ -164,7 +164,7 @@ export async function scrapePacificsSchedule(now: number): Promise<LiveScrape> {
 		}
 
 		if (items.length > 0) {
-			return { items: items.sort((a, b) => a.timestamp - b.timestamp).slice(0, 20), answered };
+			return { items: items.sort(compareSoonest).slice(0, 20), answered };
 		}
 	} catch {
 		// Fall through to hub fallback
@@ -189,6 +189,14 @@ export async function scrapePacificsSchedule(now: number): Promise<LiveScrape> {
 	return { items, answered };
 }
 
+/** A calendar date (a range's first day); the calendar rarely prints the year. */
+function rowingDate(text: string, now: number): Date | null {
+	const date = printedDate(text);
+	if (!date) return null;
+	const year = date.year ?? inferLikelyCalendarYear(text, now);
+	return pacificAt(year, date.month, date.day);
+}
+
 export async function scrapeMarinRowingCalendar(now: number): Promise<NewsItem[]> {
 	const json = await safeFetch('https://www.marinrowing.org/calendar?format=json');
 	const data = JSON.parse(json) as Record<string, unknown>;
@@ -205,15 +213,8 @@ export async function scrapeMarinRowingCalendar(now: number): Promise<NewsItem[]
 		const eventName = stripHtml(match[3]).trim();
 		if (!eventName || eventName.length < 3) continue;
 
-		// Parse the date -- add current year if not present
-		let dateStr = rawDate;
-		if (!/\d{4}/.test(dateStr)) {
-			dateStr += `, ${inferLikelyCalendarYear(dateStr, now)}`;
-		}
-		// Handle date ranges like "March 26-29" -- use the first date
-		dateStr = dateStr.replace(/\s*[-–]\s*\d{1,2}/, '');
-		const eventDate = new Date(`${dateStr} 08:00:00 PST`);
-		if (!Number.isFinite(eventDate.getTime())) continue;
+		const eventDate = rowingDate(rawDate, now);
+		if (!eventDate) continue;
 
 		const item = buildItem(
 			{
@@ -235,7 +236,7 @@ export async function scrapeMarinRowingCalendar(now: number): Promise<NewsItem[]
 		if (item) items.push(item);
 	}
 
-	return items.sort((a, b) => a.timestamp - b.timestamp).slice(0, 15);
+	return items.sort(compareSoonest).slice(0, 15);
 }
 
 export async function scrapeSportsHubs(now: number): Promise<NewsItem[]> {

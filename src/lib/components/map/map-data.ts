@@ -647,6 +647,7 @@ export function buildAirportWeatherSummary(weather: AirportWeather): string {
 		`${weather.windDir}° ${weather.windSpeed}${weather.windGust ? `g${weather.windGust}` : ''} kt`
 	);
 	if (weather.fogRisk) parts.push('Fog Risk');
+	if (weather.observationTime === null) parts.push('Observation time unknown');
 	return parts.join(' · ');
 }
 

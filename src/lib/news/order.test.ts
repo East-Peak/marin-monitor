@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { compareByTimestamp, compareNewest, hasKnownPublicationTime } from './order';
+import {
+	compareByTimestamp,
+	compareNewest,
+	compareSoonest,
+	hasKnownPublicationTime
+} from './order';
 
 const t = (id: string, timestamp: number | null | undefined) => ({ id, timestamp });
 
@@ -62,5 +67,12 @@ describe('hasKnownPublicationTime', () => {
 		[{ timestamp: NaN }, false]
 	])('%o → %s', (item, expected) => {
 		expect(hasKnownPublicationTime(item)).toBe(expected);
+	});
+});
+
+describe('compareSoonest', () => {
+	it('lists known times soonest first and unknown ones last', () => {
+		const items = [{ timestamp: NaN }, { timestamp: 2 }, { timestamp: null }, { timestamp: 1 }];
+		expect(items.sort(compareSoonest).map((i) => i.timestamp)).toEqual([1, 2, NaN, null]);
 	});
 });

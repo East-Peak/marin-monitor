@@ -33,7 +33,8 @@ export interface EventPageConfig {
 	datePatterns?: RegExp[];
 	regPatterns?: RegExp[];
 	regLinkPattern?: RegExp;
-	fallbackDate?: string;
+	/** An annual event's usual day, for when its page gives none. */
+	usualDay?: { date: string; time: string };
 	description?: string;
 	verification?: string;
 }

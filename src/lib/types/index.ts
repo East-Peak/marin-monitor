@@ -76,6 +76,7 @@ export interface NewsItem {
 	venueId?: string;
 	/** 'county' only when the item is explicitly county-scoped (COUNTY_WIDE_RULE). Absence means unlocated, not county-wide. */
 	geoScope?: 'county';
+	/** NaN when the source gives no time we can read (see news/order.ts): never when we asked. */
 	timestamp: number;
 	description?: string;
 	content?: string;

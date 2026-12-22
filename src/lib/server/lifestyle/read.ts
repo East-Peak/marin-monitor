@@ -12,7 +12,7 @@ import { renderHighlight, type Highlight } from '$lib/lifestyle/highlight-copy';
 import { highlightFacts } from '$lib/lifestyle/highlights';
 import type { HistoryEntry } from '$lib/lifestyle/history';
 import { SECTIONS, type HouseholdSheet, type PricedBudget } from '$lib/lifestyle/model';
-import { withOfferEnds } from '$lib/lifestyle/offers';
+import { withAnchorEnds, withOfferEnds } from '$lib/lifestyle/offers';
 import { SHEETS } from '$lib/lifestyle/sheets';
 import { budgetsAgainstSheets, householdSummary, type LifestyleCard } from '$lib/lifestyle/view';
 import { abortable } from '$lib/server/news/abortable';
@@ -192,7 +192,11 @@ export async function readLifestyleDoc(
 		// An offer that ended since the run reads unavailable now, not at the next run.
 		const budgets = withOfferEnds(current.budgets as PricedBudget[], SHEETS, now);
 		return {
-			current: { ...current, anchors, budgets } as unknown as LifestyleSnapshot,
+			current: {
+				...current,
+				anchors: withAnchorEnds(anchors, now),
+				budgets
+			} as unknown as LifestyleSnapshot,
 			history: history?.every(isHistoryEntry) ? history : null
 		};
 	} catch {
