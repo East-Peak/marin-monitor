@@ -37,13 +37,22 @@ describe('track', () => {
 });
 
 describe('oncePerClick', () => {
-	it('counts the first of the pins one click reaches, and the next click again', async () => {
+	it('counts one click once, with the last pin it reached: the one left open', async () => {
 		const seen: string[] = [];
 		const picked = oncePerClick((id: string) => seen.push(id));
 		picked('news:a');
-		picked('gas:b');
+		picked('news:b');
 		await settled();
-		picked('gas:b');
-		expect(seen).toEqual(['news:a', 'gas:b']);
+		expect(seen).toEqual(['news:b']);
+	});
+
+	it('counts two separate clicks twice', async () => {
+		const seen: string[] = [];
+		const picked = oncePerClick((id: string) => seen.push(id));
+		picked('news:a');
+		await settled();
+		picked('news:a');
+		await settled();
+		expect(seen).toEqual(['news:a', 'news:a']);
 	});
 });

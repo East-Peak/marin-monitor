@@ -12,15 +12,21 @@ export function track(event: EventName, props: EventProps = {}): void {
 	void import('./send').then(({ send }) => send(key, event, props, moment)).catch(() => {});
 }
 
-/** One click on the map can reach pins of several kinds: only the first is counted. */
+/**
+ * One click on the map can reach several pins, each handler replacing the last one's selection:
+ * only the last is counted, the one left open.
+ */
 export function oncePerClick<A extends unknown[]>(count: (...args: A) => void) {
-	let counted = false;
+	let latest: A | null = null;
 	return (...args: A): void => {
-		if (counted) return;
-		counted = true;
 		// The map calls every handler of a click in one task.
-		queueMicrotask(() => (counted = false));
-		count(...args);
+		if (!latest)
+			queueMicrotask(() => {
+				const picked = latest!;
+				latest = null;
+				count(...picked);
+			});
+		latest = args;
 	};
 }
 

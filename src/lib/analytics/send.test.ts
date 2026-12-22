@@ -165,12 +165,24 @@ describe('send', () => {
 		expect(bodies().map((b) => b.properties.panel)).toEqual(['Map', 'News & Civic']);
 	});
 
-	it('still works when storage and crypto throw, and never throws itself', async () => {
+	it('sends nothing, and never throws, with no source of random ids', async () => {
+		vi.stubGlobal('crypto', {});
+		const send = await load();
+		expect(() => send('phc_x', '$pageview', {}, moment())).not.toThrow();
+		expect(fetched).not.toHaveBeenCalled();
+		expect(store.size).toBe(0);
+	});
+
+	it('still works when storage and randomUUID throw, and never throws itself', async () => {
 		const broken = () => {
 			throw new Error('blocked');
 		};
 		vi.stubGlobal('localStorage', { getItem: broken, setItem: broken, removeItem: broken });
-		vi.stubGlobal('crypto', { randomUUID: broken });
+		const real = crypto;
+		vi.stubGlobal('crypto', {
+			randomUUID: broken,
+			getRandomValues: (bytes: Uint8Array) => real.getRandomValues(bytes)
+		});
 		const send = await load();
 		send('phc_x', '$pageview', {}, moment('https://m.com/?analytics_test=1'));
 		send('phc_x', '$pageview', {}, moment());
@@ -238,5 +250,32 @@ describe('visits', () => {
 		expect(reload).toBe(tv);
 		const [, , person] = await visitsAt([361]);
 		expect(person).not.toBe(tv);
+	});
+
+	const failure = { panel: 'Map', state: 'stale' };
+	const later = (minutes: number) => ({
+		href: 'https://m.com/',
+		referrer: '',
+		at: START + minutes * MINUTE
+	});
+
+	it('lend a live one to a failing panel, which keeps nothing alive', async () => {
+		const send = await load();
+		send('phc_x', '$pageview', {}, later(0));
+		send('phc_x', 'data_error_shown', failure, later(29));
+		send('phc_x', '$pageview', {}, later(31));
+		const [first, error, after] = bodies().map((b) => b.properties.$session_id);
+		expect(error).toBe(first);
+		expect(after).not.toBe(first);
+	});
+
+	it('are not started by a failing panel', async () => {
+		const send = await load();
+		send('phc_x', 'data_error_shown', failure, later(0));
+		expect(bodies()[0].properties).not.toHaveProperty('$session_id');
+		expect(store.has('mm_analytics_visit')).toBe(false);
+		send('phc_x', '$pageview', {}, later(1));
+		send('phc_x', 'data_error_shown', { panel: 'Tide', state: 'stale' }, later(45));
+		expect(bodies()[2].properties).not.toHaveProperty('$session_id');
 	});
 });

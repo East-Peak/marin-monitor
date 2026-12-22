@@ -135,14 +135,16 @@ export function bindInteractiveHover(map: MapLibreMap, options: HoverBindingOpti
 }
 
 /**
- * Attach one click handler to all of `layerIds`: a dot under its own hit circle is one click.
+ * Attach a click handler to every layer in `layerIds`.
  */
 export function bindLayerGroupClick(
 	map: MapLibreMap,
 	layerIds: string[],
 	handler: (e: MapLayerMouseEvent) => void
 ) {
-	map.on('click', layerIds, handler);
+	for (const layerId of layerIds) {
+		map.on('click', layerId, handler);
+	}
 }
 
 // ---------------------------------------------------------------------------

@@ -58,6 +58,8 @@ export function send(key: string, event: EventName, props: EventProps, moment: M
 			if (!clean.panel || !clean.state || reported.has(clean.panel)) return;
 			reported.add(clean.panel);
 		}
+		// A failing panel is nobody's doing: it neither starts a visit nor keeps one going.
+		const session = visitId(display, moment.at, event !== 'data_error_shown');
 		const body = {
 			api_key: key,
 			event,
@@ -73,7 +75,7 @@ export function send(key: string, event: EventName, props: EventProps, moment: M
 				$process_person_profile: false,
 				// PostHog would otherwise place the visitor in a city, from the address it drops.
 				$geoip_disable: true,
-				$session_id: visitId(display, moment.at),
+				...(session && { $session_id: session }),
 				display,
 				env: __ANALYTICS_ENV__,
 				release: __ANALYTICS_RELEASE__,
@@ -114,9 +116,10 @@ function visitorId(): string {
 /**
  * One visit: events less than half an hour apart. PostHog needs its id to begin with the start
  * time (UUID version 7) and to last no longer than a day. The wallboard keeps its own, which its
- * six-hourly reloads don't end and which never stretches a person's.
+ * six-hourly reloads don't end and which never stretches a person's. Only `active` events start a
+ * visit or count as its latest activity; others borrow a live one, or have none.
  */
-function visitId(display: 'tv' | 'web', now: number): string {
+function visitId(display: 'tv' | 'web', now: number, active: boolean): string | undefined {
 	const key = display === 'tv' ? TV_VISIT_KEY : VISIT_KEY;
 	const idle = display === 'tv' ? VISIT_MAX_MS : VISIT_IDLE_MS;
 	let visit = visits.get(key);
@@ -125,26 +128,32 @@ function visitId(display: 'tv' | 'web', now: number): string {
 	} catch {
 		// Altered storage: keep the one in memory.
 	}
-	if (!visit?.id || !(now - visit.last < idle && now - visit.start < VISIT_MAX_MS)) {
-		const time = now.toString(16).padStart(12, '0');
-		const id = `${time.slice(0, 8)}-${time.slice(8)}-7${uuid().slice(15)}`;
-		visit = { id, start: now, last: now };
-	}
-	visit.last = now;
-	visits.set(key, visit);
-	safeSetItem(key, JSON.stringify(visit));
-	return visit.id;
+	const live =
+		visit?.id && now - visit.last < idle && now - visit.start < VISIT_MAX_MS ? visit : undefined;
+	if (!active) return live?.id;
+	const current = live ?? newVisit(now);
+	current.last = now;
+	visits.set(key, current);
+	safeSetItem(key, JSON.stringify(current));
+	return current.id;
+}
+
+function newVisit(now: number): Visit {
+	const time = now.toString(16).padStart(12, '0');
+	const id = `${time.slice(0, 8)}-${time.slice(8)}-7${uuid().slice(15)}`;
+	return { id, start: now, last: now };
 }
 
 function uuid(): string {
 	try {
 		return crypto.randomUUID();
 	} catch {
-		// Old or locked-down browsers; an id only has to be unlikely to repeat.
-		return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-			const n = Math.floor(Math.random() * 16);
-			return (c === 'x' ? n : (n & 3) | 8).toString(16);
-		});
+		// Older browsers. With neither source this throws too, and the event is not sent.
+		const bytes = crypto.getRandomValues(new Uint8Array(16));
+		bytes[6] = (bytes[6] & 0x0f) | 0x40;
+		bytes[8] = (bytes[8] & 0x3f) | 0x80;
+		const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+		return hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
 	}
 }
 
