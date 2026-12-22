@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fingerTap, openPhone, preparePhone, swipe } from './fixtures/phone-audit';
 import { stubCams } from './fixtures/cams';
+import { stubTrailWeather } from './fixtures/trail-weather';
 import { stubBrief, stubCivic, stubCost, stubRest } from './fixtures/v2-populated';
 
 /**
@@ -286,6 +287,19 @@ test.describe('1440', () => {
 		await expect(readout(chart)).toHaveText('Low · week ending Sep 5');
 	});
 
+	test('chart 13: trail dirt reads both kinds of trail at an hour, and holds still', async ({
+		page
+	}) => {
+		await stubTrailWeather(page, T0);
+		await page.reload();
+		const card = page.locator('[data-card="trails"]');
+		const chart = card.getByRole('slider', { name: 'Trail dirt, six days back and six ahead' });
+		await holdsStill(page, chart, card, 0.5);
+		await expect(readout(chart)).toHaveText('Quick Hero · slow Muddy · Sat 10 AM');
+		await hoverAt(page, chart, 0.01);
+		await expect(readout(chart)).toHaveText(/^Dusty|^Firm/);
+	});
+
 	test('chart 1: a refresh mid-readout clears it', async ({ page }) => {
 		const card = page.locator('[data-card="weather"]');
 		const chart = card.getByRole('slider');
@@ -424,6 +438,26 @@ test.describe('@phone chart 4', () => {
 			expect(label.x).toBeGreaterThanOrEqual(c.x);
 			expect(label.x + label.width).toBeLessThanOrEqual(c.x + c.width);
 		}
+	});
+
+	test('@phone the trail week opens with a tap, and reads inside its card', async ({ page }) => {
+		await stubTrailWeather(page, T0);
+		await openPhone(page, '/', page.locator('[data-layout="v2"][data-hydrated="true"]'));
+		const card = page.locator('[data-card="trails"]');
+		const toggle = page.locator('[data-section-toggle="outdoors"]');
+		if ((await toggle.getAttribute('aria-expanded')) !== 'true') await fingerTap(page, toggle);
+		const week = card.getByRole('slider', { name: /^Trail dirt/ });
+		await expect(card.locator('[data-state]')).toHaveText(['Hero', 'Muddy']);
+		await expect(week).toBeHidden();
+		await fingerTap(page, card.getByRole('button', { name: 'Show the week' }));
+		const plot = week.locator('[data-readout-plot]');
+		await plot.scrollIntoViewIfNeeded();
+		const b = await box(plot);
+		await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+		await expect(readout(week)).toHaveText('Quick Hero · slow Muddy · Sat 10 AM');
+		const [c, label] = [await box(card), await box(readout(week))];
+		expect(label.x).toBeGreaterThanOrEqual(c.x);
+		expect(label.x + label.width).toBeLessThanOrEqual(c.x + c.width);
 	});
 
 	test('@phone a sideways drag on a chart that doesn’t scroll follows the finger', async ({
