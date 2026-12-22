@@ -4,7 +4,7 @@
 #
 # Residential jobs (coffee-index, cappuccino, wine-index,
 # dog-walker) run here because their targets block datacenter IPs.
-# They get the blob token from .env.local and nothing else, and never the
+# They get the blob token from 1Password and nothing else, and never the
 # scrape proxy: this machine is the residential egress.
 #
 # Logs to ~/Library/Logs/marin-monitor/
@@ -68,8 +68,8 @@ run_with_timeout() {
       ;;
     coffee-index | cappuccino | wine-index | dog-walker | usda-food-plans | pge-ev2 | range-rover-lease | redfin-cities | bls-food-at-home)
       unset SCRAPE_PROXY_URL SCRAPE_PROXY_SECRET
-      BLOB_READ_WRITE_TOKEN="$(grep '^BLOB_READ_WRITE_TOKEN=' .env.local | cut -d= -f2- | tr -d '"' || true)"
-      [[ -n "$BLOB_READ_WRITE_TOKEN" ]] || { echo "BLOB_READ_WRITE_TOKEN missing from .env.local" >&2; exit 1; }
+      BLOB_READ_WRITE_TOKEN="$("$HOME/.openclaw/workspace/scripts/with-keys" --env-file scripts/launchd/sync.env.op -- /usr/bin/printenv BLOB_READ_WRITE_TOKEN || true)"
+      [[ -n "$BLOB_READ_WRITE_TOKEN" ]] || { echo "BLOB_READ_WRITE_TOKEN not supplied by 1Password" >&2; exit 1; }
       export BLOB_READ_WRITE_TOKEN
       # However the job ends from here, say so: /api/health/jobs names the ones that failed.
       trap 'status=$?; run_with_timeout 60 node scripts/record-job-run.mjs "$JOB" "$status" || true; exit "$status"' EXIT

@@ -32,6 +32,8 @@ export interface Moment {
 let visitor: string | null = null;
 /** Held in memory too, for the same reason. */
 const visits = new Map<string, Visit>();
+/** The mode last asked for, while storage can't keep it: it then lasts as long as the page. */
+let testMode: boolean | null = null;
 /** Panels already reported as failing on this page load. */
 const reported = new Set<unknown>();
 
@@ -87,7 +89,9 @@ export function send(key: string, event: EventName, props: EventProps, moment: M
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify(body),
 			keepalive: true,
-			credentials: 'omit'
+			credentials: 'omit',
+			// The page's address can name a map item or view, and the proxy passes headers on.
+			referrerPolicy: 'no-referrer'
 		}).catch(() => {});
 	} catch {
 		// Analytics may lose an event; it may never break the page.
@@ -102,9 +106,9 @@ function optedOut(): boolean {
 /** `?analytics_test=1` marks this browser until `?analytics_test=0`. */
 function testBrowser(url: URL): boolean {
 	const asked = url.searchParams.get('analytics_test');
-	if (asked === '1') safeSetItem(TEST_KEY, '1');
-	if (asked === '0') safeRemoveItem(TEST_KEY);
-	return safeGetItem(TEST_KEY) === '1';
+	if (asked === '1') testMode = safeSetItem(TEST_KEY, '1') ? null : true;
+	if (asked === '0') testMode = safeRemoveItem(TEST_KEY) ? null : false;
+	return testMode ?? safeGetItem(TEST_KEY) === '1';
 }
 
 function visitorId(): string {
