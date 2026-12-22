@@ -71,6 +71,8 @@ run_with_timeout() {
       BLOB_READ_WRITE_TOKEN="$(grep '^BLOB_READ_WRITE_TOKEN=' .env.local | cut -d= -f2- | tr -d '"' || true)"
       [[ -n "$BLOB_READ_WRITE_TOKEN" ]] || { echo "BLOB_READ_WRITE_TOKEN missing from .env.local" >&2; exit 1; }
       export BLOB_READ_WRITE_TOKEN
+      # However the job ends from here, say so: /api/health/jobs names the ones that failed.
+      trap 'status=$?; run_with_timeout 60 node scripts/record-job-run.mjs "$JOB" "$status" || true; exit "$status"' EXIT
       # Another project's Playwright install can prune the browser this repo pins
       # from the shared cache (broke both coffee syncs 2026-12-14). Repair it first.
       if grep -q playwright "scripts/sync-${JOB}.mjs"; then

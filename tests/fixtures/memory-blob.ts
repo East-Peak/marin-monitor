@@ -42,6 +42,15 @@ export function memoryBlob() {
 				writes.push(key);
 				files.set(key, body);
 				return { url: ORIGIN + key };
+			},
+			async del(key: string) {
+				files.delete(key);
+			},
+			async list({ prefix }: { prefix: string }) {
+				const blobs = [...files.keys()]
+					.filter((key) => key.startsWith(prefix))
+					.map((pathname) => ({ pathname, uploadedAt: new Date() }));
+				return { blobs };
 			}
 		},
 		/** The store's answer to a download, or null when the URL is not the store's. */
