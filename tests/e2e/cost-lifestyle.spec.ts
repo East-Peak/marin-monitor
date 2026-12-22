@@ -118,7 +118,7 @@ for (const [label, viewport] of [
 		test('the household page: break-even, a line’s input classes and sources', async ({ page }) => {
 			await page.goto('/cost/larkspur');
 			await expect(page.locator('[data-fiction]')).toHaveText(FICTION);
-			await expect(page.locator('h1')).toHaveText('The Larkspur strivers');
+			await expect(page.locator('h1')).toHaveText('The Margin Calls');
 			await expect(page.locator('[data-break-even]')).toContainText(breakEven('larkspur'));
 			const pi = page.locator('details[data-line="larkspur.home.pi"]');
 			await expect(pi.locator('summary [data-classes]')).toHaveAttribute(

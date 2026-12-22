@@ -88,7 +88,7 @@ describe('/cost/[town]', () => {
 		Object.assign(env, { LIFESTYLE_INDEX: 'on', LIFESTYLE_FIXTURE: fixture });
 		const { ev, headers } = event('mill-valley');
 		const data = (await load(ev)) as PageData;
-		expect(data.page?.summary.name).toBe('Mill Valley wellness');
+		expect(data.page?.summary.name).toBe('Chronically Well');
 		expect(data.towns.map((t) => t.slug)).toEqual(['larkspur', 'mill-valley', 'ross']);
 		expect(data.computedAt).toBe(NOW.toISOString());
 		expect(headers['Cache-Control']).toMatch(/^public, s-maxage=/);

@@ -40,13 +40,13 @@ describe('the highlight templates', () => {
 			runnerUp: { town: 'millvalley', monthly: 376 }
 		};
 		expect(text(rank)).toBe(
-			'Of our three households, the Ross old-money family gives the most: $3,209 a month, 8.5× the Mill Valley wellness family.'
+			'Of our three households, the Tumbledowns give the most: $3,209 a month, 8.5× the Chronically Well.'
 		);
 		expect(text({ ...rank, section: 'help', runnerUp: null })).toBe(
-			'Of our three households, only the Ross old-money family spends anything on help: $3,209 a month.'
+			'Of our three households, only the Tumbledowns spend anything on help: $3,209 a month.'
 		);
 		expect(text({ ...rank, section: 'help', compared: 2 })).toBe(
-			'Of the two households priced in full this week, the Ross old-money family spends the most on help: $3,209 a month, 8.5× the Mill Valley wellness family.'
+			'Of the two households priced in full this week, the Tumbledowns spend the most on help: $3,209 a month, 8.5× the Chronically Well.'
 		);
 	});
 
@@ -169,7 +169,7 @@ describe('the highlight templates', () => {
 				ratio: 1393833 / 147017
 			})
 		).toBe(
-			'To break even, the Ross old-money family needs 9.5× Marin’s median household income ($147,017 a year, before tax).'
+			'To break even, the Tumbledowns need 9.5× Marin’s median household income ($147,017 a year, before tax).'
 		);
 		expect(
 			text({
@@ -197,11 +197,11 @@ describe('the highlight templates', () => {
 				ratio: 765120 / takeHome.value
 			})
 		).toBe(
-			'It takes 25.8 years of a full-time CA minimum-wage take-home ($29,613 a year, after tax) to fund one year of the Ross old-money family.'
+			'It takes 25.8 years of a full-time CA minimum-wage take-home ($29,613 a year, after tax) to fund one year of the Tumbledowns.'
 		);
 	});
 
-	it('names each household as a sentence names it, the verb agreeing', () => {
+	it('names each household as its page does', () => {
 		const median: AnchorRef = {
 			id: 'medianHouseholdIncome',
 			label: 'Marin’s median household income',
@@ -211,10 +211,10 @@ describe('the highlight templates', () => {
 		const breakEven = (town: string) =>
 			text({ template: 'breakEvenVsMedian', ...base, town, anchor: median, value: 1, ratio: 6.1 });
 		expect(breakEven('larkspur')).toBe(
-			'To break even, the Larkspur strivers need 6.1× Marin’s median household income ($147,017 a year, before tax).'
+			'To break even, the Margin Calls need 6.1× Marin’s median household income ($147,017 a year, before tax).'
 		);
 		expect(breakEven('millvalley')).toBe(
-			'To break even, the Mill Valley wellness family needs 6.1× Marin’s median household income ($147,017 a year, before tax).'
+			'To break even, the Chronically Well need 6.1× Marin’s median household income ($147,017 a year, before tax).'
 		);
 		expect(
 			text({
@@ -228,7 +228,7 @@ describe('the highlight templates', () => {
 				runnerUp: { town: 'millvalley', monthly: 294 }
 			})
 		).toBe(
-			'Of our three households, the Larkspur strivers spend the most on the business: $7,788 a month, 26.5× the Mill Valley wellness family.'
+			'Of our three households, the Margin Calls spend the most on the business: $7,788 a month, 26.5× the Chronically Well.'
 		);
 	});
 

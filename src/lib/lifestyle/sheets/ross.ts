@@ -1,4 +1,4 @@
-/** Ross old money: fictional household · modelled spending. Approved 2026-10-20. */
+/** The Tumbledowns, Ross: fictional household · modelled spending. Approved 2026-10-20. */
 import type { HouseholdSheet, LineSpec } from '../model';
 import {
 	asGift,
@@ -355,7 +355,7 @@ const lines: LineSpec[] = [
 export const ross: HouseholdSheet = {
 	id: 'ross',
 	version: '2026-11-13',
-	name: 'Ross old money',
+	name: 'Tumbledowns',
 	town: 'Ross',
 	who: '2 adults (61, 58), kids 16 and 13',
 	status: 'mfj',

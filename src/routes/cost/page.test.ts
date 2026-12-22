@@ -16,7 +16,7 @@ const RANK: Highlight = {
 	rule: 'rank',
 	template: 'rank',
 	figure: '26.4×',
-	text: 'Of the two households priced in full this week, the Larkspur strivers spend the most on the business.',
+	text: 'Of the two households priced in full this week, the Margin Calls spend the most on the business.',
 	modelled: true,
 	sources: []
 };

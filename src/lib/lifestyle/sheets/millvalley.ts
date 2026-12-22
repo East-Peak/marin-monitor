@@ -1,4 +1,4 @@
-/** Mill Valley wellness: fictional household · modelled spending. Approved 2026-10-20. */
+/** The Chronically Well, Mill Valley: fictional household · modelled spending. Approved 2026-10-20. */
 import type { HouseholdSheet, LineSpec } from '../model';
 import { asGift, cite, live, monthly, persona, waterInputs, yearly } from '../sheet-kit';
 import { car, electricity, NOT_MODELLED, propertyTax } from './shared';
@@ -363,7 +363,7 @@ const lines: LineSpec[] = [
 export const millvalley: HouseholdSheet = {
 	id: 'millvalley',
 	version: '2026-11-03',
-	name: 'Mill Valley wellness',
+	name: 'Chronically Well',
 	town: 'Mill Valley',
 	who: '2 adults (45, 44): tech, and a “consultancy”; kids 12 and 9',
 	status: 'mfj',

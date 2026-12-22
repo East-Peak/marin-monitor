@@ -83,11 +83,11 @@
 					><span class="num">{usd(h.burnMonthly)} a month{soFar ? ' so far' : ''}</span></a
 				>
 				{#if h.complete}
-					<p class="sub" data-text-role="label">{h.name}: going out, before saving anything</p>
+					<p class="sub" data-text-role="label">The {h.name}: going out, before saving anything</p>
 				{:else}
 					<p class="sub" data-text-role="label">
 						<span class="incomplete" data-incomplete>incomplete</span>
-						· {h.name}: no break-even while {list(h.missing)} can’t be read
+						· The {h.name}: no break-even while {list(h.missing)} can’t be read
 					</p>
 				{/if}
 				{#if h.breakEven !== null}

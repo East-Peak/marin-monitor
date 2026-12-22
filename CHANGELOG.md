@@ -6,6 +6,10 @@ All notable changes to Marin Monitor are documented here.
 
 ## 2026-12-22
 
+### Changed — The three Cost households have new names
+
+- **Mill Valley is The Chronically Well, Larkspur is The Margin Calls, and Ross is The Tumbledowns**, on the Cost pages, the home page card and in every comparison. Their budgets are unchanged.
+
 ### Fixed — Towns inside fire zones can be clicked; Cost pages never outlive an offer
 
 - **A town inside a fire-zone circle can be clicked on the desktop map** (Woodacre, Fairfax and others did nothing before). A bare zone still opens its own details.
