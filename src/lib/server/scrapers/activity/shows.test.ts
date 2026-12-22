@@ -25,7 +25,7 @@ vi.mock('../shared', async (importOriginal) => ({
 	fetchLastModified: vi.fn(async () => '2026-10-18T20:25:00Z')
 }));
 
-const { scrapeShowRssFeeds, scrapeShowsHubs } = await import('./shows');
+const { scrapeShowRssFeeds, scrapeShowCalendars, scrapeShowsHubs } = await import('./shows');
 const { VENUES } = await import('$lib/config/venues');
 
 const NOW = Date.parse('2026-09-27T12:00:00-07:00');
@@ -37,7 +37,7 @@ const byTitle = <T extends { title: string }>(items: T[], part: string): T => {
 
 describe('show calendars carry their start and location evidence (NEWSPIN1)', () => {
 	it('stamps every single-venue calendar with its reviewed venue and that venue’s point', async () => {
-		const items = [...(await scrapeShowRssFeeds(NOW)), ...(await scrapeShowsHubs(NOW))];
+		const items = [...(await scrapeShowRssFeeds(NOW)), ...(await scrapeShowCalendars(NOW))];
 		for (const venue of VENUES) {
 			const own = items.filter((i) => i.source === venue.source);
 			expect(own.length, venue.source).toBeGreaterThan(0);
@@ -49,7 +49,7 @@ describe('show calendars carry their start and location evidence (NEWSPIN1)', ()
 	});
 
 	it('takes a JSON-LD startDate as the start, with the event’s own location words', async () => {
-		const items = await scrapeShowsHubs(NOW);
+		const items = await scrapeShowCalendars(NOW);
 		const shabbat = byTitle(items, 'Shabbat Yoga');
 		expect(shabbat.startSource).toBe('startDate');
 		expect(shabbat.startDay).toBeUndefined();
@@ -60,7 +60,7 @@ describe('show calendars carry their start and location evidence (NEWSPIN1)', ()
 	});
 
 	it('holds a calendar card’s date as a Pacific day, not a fake midnight', async () => {
-		const items = await scrapeShowsHubs(NOW);
+		const items = await scrapeShowCalendars(NOW);
 		const macs = items.filter((i) => i.source === "Mac's at 19 Broadway");
 		expect(macs.length).toBeGreaterThan(0);
 		expect(macs[0]).toMatchObject({ startSource: 'calendar', startDay: '2026-10-14' });
@@ -80,8 +80,7 @@ describe('show calendars carry their start and location evidence (NEWSPIN1)', ()
 	});
 
 	it('gives hub pages no start and no venue (their date is the fetch time)', async () => {
-		const items = await scrapeShowsHubs(NOW);
-		const hubs = items.filter((i) => !VENUES.some((v) => v.source === i.source));
+		const hubs = await scrapeShowsHubs(NOW);
 		expect(hubs.length).toBeGreaterThan(0);
 		for (const hub of hubs) {
 			expect(hub.startSource).toBeUndefined();

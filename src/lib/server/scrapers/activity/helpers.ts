@@ -161,3 +161,25 @@ export function getDipseaRaceDate(year: number): Date {
 	const secondSunday = 1 + daysToSunday + 7;
 	return new Date(year, 5, secondSunday, 7, 30, 0); // 7:30 AM start
 }
+
+/**
+ * One group's live sources, each on its own: a failure is logged and skipped, so the sources that
+ * answered keep their items. Rejects only when every one failed.
+ */
+export async function gatherSources<Source extends { source: string }>(
+	sources: readonly Source[],
+	scrape: (source: Source) => Promise<NewsItem[]>
+): Promise<NewsItem[]> {
+	const items: NewsItem[] = [];
+	const failures: string[] = [];
+	for (const source of sources) {
+		try {
+			items.push(...(await scrape(source)));
+		} catch (err) {
+			failures.push(`${source.source}: ${(err as Error).message}`);
+		}
+	}
+	if (failures.length === sources.length) throw new Error(failures.join('; '));
+	for (const failure of failures) console.warn(`[WARN] ${failure}`);
+	return items;
+}

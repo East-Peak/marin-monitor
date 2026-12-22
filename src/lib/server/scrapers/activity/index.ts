@@ -4,7 +4,7 @@
  */
 import type { NewsItem } from '$lib/types';
 import { safeParse } from '../shared';
-import { scrapeShowRssFeeds, scrapeShowsHubs } from './shows';
+import { scrapeShowRssFeeds, scrapeShowCalendars, scrapeShowsHubs } from './shows';
 import {
 	scrapeWebscorer,
 	scrapeEventPages,
@@ -51,7 +51,8 @@ export async function scrapeActivity(): Promise<NewsItem[]> {
 
 	// Shows & music
 	await live('Show RSS feeds', scrapeShowRssFeeds);
-	await live('Shows hubs', scrapeShowsHubs);
+	await live('Show calendars', scrapeShowCalendars);
+	await fixed('Shows hubs', scrapeShowsHubs);
 
 	// Endurance & cycling
 	await live('Webscorer', scrapeWebscorer);

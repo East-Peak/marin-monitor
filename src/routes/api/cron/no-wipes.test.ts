@@ -262,6 +262,37 @@ describe('sync-activity', () => {
 		await expectNothingWritten('sync-activity');
 	});
 
+	const feed = (title: string) =>
+		new Response(
+			`<rss><channel><item><title>${title}</title><link>https://x.test/${title}</link><pubDate>${new Date().toUTCString()}</pubDate><description>crab market</description></item></channel></rss>`
+		);
+
+	// Codex review: a group's first or last source failing must not discard the ones that answered.
+	it.each([
+		['sweetwatermusichall.org'],
+		['ranchonicasio.com'],
+		['ptreyeslight.com'],
+		['marinij.com'],
+		['marinmagazine.com']
+	])('one feed answering in a group whose others fail keeps its items (%s)', async (host) => {
+		upstream = (url, init) =>
+			init?.method !== 'HEAD' && url.includes(host) ? feed('survivor') : DOWN(url);
+		expect((await run('sync-activity')).status).toBe(200);
+		const titles = JSON.parse(store.files.get(KEYS['sync-activity'])!).map(
+			(item: { title: string }) => item.title
+		);
+		expect(titles).toContain('survivor');
+	});
+
+	it.each(['macsat19broadway.com', 'dancepalace.org', 'touristclubsf.org'])(
+		'one venue calendar answering in a group whose others fail is enough (%s)',
+		async (host) => {
+			upstream = (url, init) =>
+				init?.method !== 'HEAD' && url.includes(host) ? new Response('<html></html>') : DOWN(url);
+			expect((await run('sync-activity')).status).toBe(200);
+		}
+	);
+
 	it.each([
 		['Redwood Bark', 'redwoodbark.org'],
 		['an event page', 'miwok100k.com'],
