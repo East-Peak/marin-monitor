@@ -6,6 +6,14 @@ import { expect, test, type Page } from '@playwright/test';
  */
 type Sent = { event: string; properties: Record<string, unknown> };
 
+/** A basemap with nothing on it: enough for the map to load without an outside service. */
+const BASEMAP = {
+	version: 8,
+	glyphs: 'https://basemaps.cartocdn.com/fonts/{fontstack}/{range}.pbf',
+	sources: {},
+	layers: [{ id: 'ground', type: 'background' }]
+};
+
 async function open(
 	page: Page,
 	path: string,
@@ -128,6 +136,23 @@ test('the Cost pages count a household and an opened line', async ({ page }) => 
 		.toEqual(['cost_household_opened', 'cost_line_opened']);
 });
 
+test('picking another household counts, pressing the one shown does not', async ({ page }) => {
+	const log = await open(page, marked);
+	// The card's households come from the server's seed; the last route added wins.
+	await page.route('**/api/data/lifestyle*', (r) => r.continue());
+	await page.reload();
+	const card = page.locator('[data-card="lifestyle"]');
+	await card.locator('button[aria-pressed="true"]').click();
+	const other = card.locator('button[aria-pressed="false"]').first();
+	const town = await other.getAttribute('data-town');
+	await other.click();
+	await card.locator(`button[data-town="${town}"]`).click();
+	await page.waitForTimeout(500);
+	expect(log.actions().map((a) => [a.event, a.properties.household])).toEqual([
+		['cost_household_opened', town]
+	]);
+});
+
 test('a failing panel is reported once', async ({ page }) => {
 	const log = await open(page, marked);
 	const panels = () =>
@@ -221,8 +246,11 @@ test('a map item picked from the list sends its layer only', async ({ page }) =>
 		geometry: { coordinates: [-122.6, 37.97, 5] }
 	};
 	const log = await open(page, marked.replace('/', '/map'));
-	// The map needs its basemap to report what is in view; the last route added wins.
-	await page.context().route(/cartocdn\.com/, (r) => r.continue());
+	// The map needs a basemap to report what is in view; the last route added wins.
+	await page.route(/basemaps\.cartocdn\.com\/fonts\//, (r) => r.fulfill({ body: '' }));
+	await page.route(/basemaps\.cartocdn\.com\/gl\/.*style\.json/, (r) =>
+		r.fulfill({ json: BASEMAP })
+	);
 	await page.route(/earthquake\.usgs\.gov/, (r) => r.fulfill({ json: { features: [quake] } }));
 	await page.reload();
 	await page.locator('[data-in-view-row]').first().click();

@@ -41,6 +41,18 @@ describe('map click priority (real MapLibre delegation)', () => {
 		map.click();
 		expect(calls).toEqual(['pin:n1']);
 	});
+	it('a dot and the hit circle around it are one click', async () => {
+		const { bindLayerGroupClick } = await import('./map-interactions');
+		const station = [{ properties: { id: 'g1' } }];
+		const map = await delegatingMap({
+			'gas-stations-layer': station,
+			'gas-stations-hit-layer': station
+		});
+		let calls = 0;
+		bindLayerGroupClick(map, ['gas-stations-layer', 'gas-stations-hit-layer'], () => calls++);
+		map.click();
+		expect(calls).toBe(1);
+	});
 	it('any inspection target (e.g. a gas station) beats town selection', async () => {
 		const { map, calls } = await wire({
 			...TOWN,

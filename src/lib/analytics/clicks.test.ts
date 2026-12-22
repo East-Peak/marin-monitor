@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { actionOfClick } from './clicks';
+import { actionOfClick, watch } from './clicks';
 
 const at = (path = '/') => new URL(path, 'https://marinmonitor.com');
 function clicked(html: string, here = at(), prevented = false) {
@@ -82,6 +82,30 @@ describe('the one action a click on a link or a disclosure stands for', () => {
 			clicked('<div data-card="lifestyle"><button id="t" data-town="ross">R</button>')
 		).toEqual(['cost_household_opened', { household: 'ross', via: 'picker' }]);
 		expect(clicked('<a id="t" href="/cost/ross#section-food">x</a>', at('/cost/ross'))).toBeNull();
+	});
+
+	it('not the household already shown', () => {
+		expect(
+			clicked(
+				'<div data-card="lifestyle"><button id="t" data-town="ross" aria-pressed="true">R</button>'
+			)
+		).toBeNull();
+	});
+
+	it('the household as it was before the card redrew for the click', () => {
+		document.body.innerHTML =
+			'<div data-card="lifestyle"><button id="t" data-town="ross" aria-pressed="false">R</button></div>';
+		const button = document.getElementById('t')!;
+		// A real click runs the page's handler, and its redraw, before the window hears of it.
+		button.addEventListener('click', () => button.setAttribute('aria-pressed', 'true'));
+		const send = vi.fn();
+		const stop = watch(send);
+		button.click();
+		button.click();
+		stop();
+		expect(send.mock.calls).toEqual([
+			['cost_household_opened', { household: 'ross', via: 'picker' }]
+		]);
 	});
 
 	it('a cost line or a compared section opened, never closed', () => {

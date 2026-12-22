@@ -5,7 +5,7 @@ vi.mock('$env/dynamic/public', () => ({ env }));
 const send = vi.hoisted(() => vi.fn());
 vi.mock('./send', () => ({ send }));
 
-import { track } from './index';
+import { oncePerClick, track } from './index';
 
 const settled = () => new Promise((done) => setTimeout(done));
 
@@ -33,5 +33,17 @@ describe('track', () => {
 			{ from: 'expand_link' },
 			expect.objectContaining({ href: expect.stringMatching(/\/map$/) })
 		);
+	});
+});
+
+describe('oncePerClick', () => {
+	it('counts the first of the pins one click reaches, and the next click again', async () => {
+		const seen: string[] = [];
+		const picked = oncePerClick((id: string) => seen.push(id));
+		picked('news:a');
+		picked('gas:b');
+		await settled();
+		picked('gas:b');
+		expect(seen).toEqual(['news:a', 'gas:b']);
 	});
 });

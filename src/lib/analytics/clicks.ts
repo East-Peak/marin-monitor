@@ -7,18 +7,30 @@ import type { track } from './index';
 
 type Action = [EventName, EventProps];
 
+/** The Lifestyle card's household picker. */
+const PICKER = '[data-card="lifestyle"] button[data-town]';
+
 export function watch(send: typeof track): () => void {
-	const onclick = (event: MouseEvent) => {
+	// The card redraws between the page's handler and the window, so the picker is read on the way
+	// down, while it still says which household was showing. Everything else is read on the way
+	// back up, after the page has had the chance to claim the click.
+	const listener = (down: boolean) => (event: MouseEvent) => {
 		try {
+			const picker = event.target instanceof Element && event.target.closest(PICKER) !== null;
+			if (picker !== down) return;
 			const action = actionOfClick(event, new URL(location.href));
 			if (action) send(...action);
 		} catch {
 			// Never in the way of the click.
 		}
 	};
-	// Bubble phase on the window: the page's own handlers have run, and may have claimed it.
-	window.addEventListener('click', onclick);
-	return () => window.removeEventListener('click', onclick);
+	const [down, up] = [listener(true), listener(false)];
+	window.addEventListener('click', down, true);
+	window.addEventListener('click', up);
+	return () => {
+		window.removeEventListener('click', down, true);
+		window.removeEventListener('click', up);
+	};
 }
 
 export function actionOfClick(event: MouseEvent, here: URL): Action | null {
@@ -31,8 +43,9 @@ export function actionOfClick(event: MouseEvent, here: URL): Action | null {
 	const details = summary?.parentElement;
 	if (details instanceof HTMLDetailsElement) return disclosureAction(details, here);
 
-	const picked = target.closest('[data-card="lifestyle"] button[data-town]');
-	return picked
+	const picked = target.closest(PICKER);
+	// Pressing the household already shown opens nothing.
+	return picked && picked.getAttribute('aria-pressed') !== 'true'
 		? ['cost_household_opened', { household: picked.getAttribute('data-town'), via: 'picker' }]
 		: null;
 }

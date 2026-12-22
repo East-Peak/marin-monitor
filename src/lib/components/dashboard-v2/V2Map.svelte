@@ -6,7 +6,7 @@
      layer. A pin never
      changes the global town; only an explicit town choice does. -->
 <script lang="ts">
-	import { track } from '$lib/analytics';
+	import { oncePerClick, track } from '$lib/analytics';
 	import { onMount, setContext, untrack } from 'svelte';
 	import {
 		MapContainer,
@@ -519,8 +519,11 @@
 	});
 
 	/** A person's click or tap on the map; restored and linked choices never come through here. */
+	const countPick = oncePerClick((id: string, via: 'map' | 'list') =>
+		track('map_item_selected', { layer: id.slice(0, id.indexOf(':')), via })
+	);
 	function picked(id: string | null, via: 'map' | 'list') {
-		if (id) track('map_item_selected', { layer: id.slice(0, id.indexOf(':')), via });
+		if (id) countPick(id, via);
 	}
 	function tookTown(slug: string | null) {
 		if (slug !== $townFilter) track('town_selected', { town: slug ?? 'all', via: 'map' });

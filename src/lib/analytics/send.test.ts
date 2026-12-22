@@ -86,6 +86,33 @@ describe('send', () => {
 		expect(JSON.stringify(properties)).not.toMatch(/[?#]|sel=|q=1/);
 	});
 
+	it.each([
+		['an encoded fragment', '/map%2315/37.9735/-122.5311', '37.9735'],
+		['an encoded query', '/map%3Fsel=311:9&c=37.9735,-122.5311', '37.9735'],
+		['typed text on the 404 page', '/cost/12-oak-st', 'oak']
+	])('names only our own pages: %s is /[other]', async (_, path, leak) => {
+		(await load())('phc_x', '$pageview', {}, moment(`https://m.com${path}`));
+		const [{ properties }] = bodies();
+		expect(properties).toMatchObject({
+			$pathname: '/[other]',
+			$current_url: 'https://m.com/[other]'
+		});
+		expect(JSON.stringify(properties)).not.toContain(leak);
+	});
+
+	it.each(['/', '/map', '/tv', '/cost', '/cost/larkspur', '/cost/mill-valley', '/cost/ross'])(
+		'names the page %s',
+		async (path) => {
+			(await load())('phc_x', '$pageview', {}, moment(`https://m.com${path}`));
+			expect(bodies()[0].properties.$pathname).toBe(path);
+		}
+	);
+
+	it('asks PostHog to derive no location', async () => {
+		(await load())('phc_x', '$pageview', {}, moment());
+		expect(bodies()[0].properties.$geoip_disable).toBe(true);
+	});
+
 	it('says $direct without a referrer', async () => {
 		(await load())('phc_x', '$pageview', {}, moment());
 		expect(bodies()[0].properties.$referring_domain).toBe('$direct');
@@ -156,5 +183,60 @@ describe('send', () => {
 		expect(() => send('phc_x', '$pageview', {}, moment())).not.toThrow();
 		vi.stubGlobal('fetch', () => Promise.reject(new Error('blocked')));
 		expect(() => send('phc_x', '$pageview', {}, moment())).not.toThrow();
+	});
+});
+
+describe('visits', () => {
+	const START = Date.parse('2026-12-22T18:00:00Z');
+	const MINUTE = 60_000;
+
+	/** The visit id sent with a page load at each of these minutes. */
+	async function visitsAt(minutes: number[], path = '/') {
+		for (const minute of minutes)
+			(await load())(
+				'phc_x',
+				'$pageview',
+				{},
+				{ href: `https://m.com${path}`, referrer: '', at: START + minute * MINUTE }
+			);
+		return bodies().map((b) => b.properties.$session_id as string);
+	}
+
+	it('last until half an hour passes with nothing sent', async () => {
+		const [first, second, third, later] = await visitsAt([0, 29, 58, 89]);
+		expect([second, third]).toEqual([first, first]);
+		expect(later).not.toBe(first);
+		expect(new Set(bodies().map((b) => b.distinct_id)).size).toBe(1);
+	});
+
+	it('end after a day even in a tab that never rests, as PostHog requires', async () => {
+		const visits = await visitsAt(Array.from({ length: 74 }, (_, i) => i * 20));
+		expect(new Set(visits.slice(0, 72)).size).toBe(1);
+		expect(visits[73]).not.toBe(visits[0]);
+	});
+
+	it('carry an id that starts with its own time, as PostHog requires', async () => {
+		const [visit] = await visitsAt([0]);
+		expect(visit).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+		expect(parseInt(visit.replace('-', '').slice(0, 12), 16)).toBe(START);
+	});
+
+	it('hold in memory when storage is blocked', async () => {
+		const broken = () => {
+			throw new Error('blocked');
+		};
+		vi.stubGlobal('localStorage', { getItem: broken, setItem: broken, removeItem: broken });
+		const send = await load();
+		send('phc_x', '$pageview', {}, moment());
+		send('phc_x', '$pageview', {}, moment());
+		const [a, b] = bodies();
+		expect(b.properties.$session_id).toBe(a.properties.$session_id);
+	});
+
+	it('keep one wallboard visit across its six-hourly reloads, apart from a person’s', async () => {
+		const [tv, reload] = await visitsAt([0, 360], '/tv');
+		expect(reload).toBe(tv);
+		const [, , person] = await visitsAt([361]);
+		expect(person).not.toBe(tv);
 	});
 });
