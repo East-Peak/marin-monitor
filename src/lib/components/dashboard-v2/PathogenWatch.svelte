@@ -1,0 +1,206 @@
+<script lang="ts">
+	import { WASTEWATER_LEVELS, type WastewaterRead } from '$lib/api/marin/wastewater';
+	import type { Measured } from '$lib/dashboard/measured';
+	import { newestWeek, pathogenRows, weekName, type PlantLevel } from '$lib/dashboard/pathogens';
+	import CardSource from './CardSource.svelte';
+
+	let { measured, now }: { measured: Measured<WastewaterRead>; now: number } = $props();
+
+	const weeks = $derived(measured.kind === 'value' ? measured.value.weeks : []);
+	const rows = $derived(pathogenRows(weeks, now));
+	const newest = $derived(newestWeek(weeks));
+
+	const step = (level: PlantLevel['level']) => (level ? WASTEWATER_LEVELS.indexOf(level) + 1 : 0);
+	const history = (p: PlantLevel) =>
+		p.strip.map((w) => `${weekName(w.weekEnd)} ${w.level ?? 'no level'}`).join(', ');
+</script>
+
+<article class="card" data-card="pathogens">
+	<div class="head">
+		<h3 class="title" data-text-role="label">Pathogen Watch · wastewater</h3>
+		{#if newest}
+			<span class="meta" data-text-role="meta">Week ending {weekName(newest)}</span>
+		{/if}
+	</div>
+
+	{#if rows.length}
+		<div class="table">
+			{#each rows as row (row.id)}
+				<section class="virus" data-virus={row.id}>
+					<h4 class="name" data-text-role="body">{row.label}</h4>
+					{#each row.plants as p (p.id)}
+						<div
+							class="plant"
+							data-plant={p.id}
+							class:old={!p.current}
+							class:long={p.text !== p.level}
+						>
+							<span class="meta" data-text-role="meta">{p.name}</span>
+							<span class="level" data-text-role="body">{p.text}</span>
+							<span class="strip" role="img" aria-label="Last 8 weeks: {history(p)}">
+								{#each p.strip as w (w.weekEnd)}
+									<i
+										data-step={step(w.level)}
+										title="{weekName(w.weekEnd)}: {w.level ?? 'no level'}"
+									></i>
+								{/each}
+							</span>
+						</div>
+					{/each}
+				</section>
+			{/each}
+		</div>
+		<p class="key" data-text-role="meta" aria-hidden="true">
+			{#each WASTEWATER_LEVELS as level, i (level)}
+				<span><i data-step={i + 1}></i>{level}</span>
+			{/each}
+		</p>
+		<p class="meta" data-text-role="meta">
+			CDC compares each plant with its own quiet periods. High doesn't mean unusual, and it isn't a
+			count of sick people. Las Gallinas, Sausalito–Marin City and Mill Valley have no current data.
+		</p>
+	{:else if measured.kind === 'loading'}
+		<p class="meta" data-text-role="body">Loading wastewater levels…</p>
+	{:else}
+		<p class="meta" data-text-role="body">Wastewater levels unavailable</p>
+	{/if}
+	<CardSource lines={[{ measured, verb: 'checked' }]} {now} />
+</article>
+
+<style>
+	.card {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		min-width: 0;
+		padding: 12px 14px;
+		border: 1px solid var(--border-light);
+		border-radius: 8px;
+	}
+	.head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.25rem 0.75rem;
+	}
+	.title,
+	.name {
+		margin: 0;
+		font-weight: 400;
+	}
+	.title,
+	.meta,
+	.key,
+	.old .level {
+		margin: 0;
+		color: var(--text-muted);
+	}
+	.table {
+		display: grid;
+		gap: 14px 24px;
+	}
+	.virus {
+		display: grid;
+		align-content: start;
+		gap: 8px;
+		min-width: 0;
+	}
+	.plant {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 3px 10px;
+	}
+	.level {
+		text-align: right;
+	}
+	.strip {
+		order: 1;
+		grid-column: 1 / -1;
+		display: grid;
+		grid-template-columns: repeat(8, minmax(0, 1fr));
+		gap: 2px;
+	}
+	.strip i {
+		height: 10px;
+		border-radius: 2px;
+	}
+	/* One hue, five steps: a scale of amount, not a traffic light. Blank weeks are outlined. */
+	i {
+		--step-color: #a78bfa;
+		background: color-mix(in srgb, var(--step-color) var(--mix, 0%), transparent);
+	}
+	i[data-step='0'] {
+		border: 1px dashed var(--border-light);
+	}
+	i[data-step='1'] {
+		--mix: 14%;
+	}
+	i[data-step='2'] {
+		--mix: 30%;
+	}
+	i[data-step='3'] {
+		--mix: 50%;
+	}
+	i[data-step='4'] {
+		--mix: 75%;
+	}
+	i[data-step='5'] {
+		--mix: 100%;
+	}
+	.old .strip {
+		opacity: 0.5;
+	}
+	.key {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2px 12px;
+	}
+	.key span {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+	}
+	.key i {
+		width: 14px;
+		height: 10px;
+		border-radius: 2px;
+	}
+	/* Phone: one line per plant, the virus named once beside them. A dated level needs its own line. */
+	@media (max-width: 767px) {
+		.table {
+			gap: 8px;
+		}
+		.virus {
+			grid-template-columns: 3.4rem minmax(0, 1fr);
+			gap: 2px 8px;
+		}
+		.name {
+			grid-row: 1 / span 2;
+		}
+		.plant {
+			grid-column: 2;
+			align-items: center;
+		}
+		.plant:not(.long) {
+			grid-template-columns: 5.6rem minmax(0, 1fr) 4.6rem;
+		}
+		.plant:not(.long) .strip {
+			order: 0;
+			grid-column: 2;
+			grid-row: 1;
+		}
+		.plant:not(.long) .level {
+			grid-column: 3;
+		}
+		.key {
+			justify-content: space-between;
+			gap: 2px 6px;
+		}
+	}
+	@media (min-width: 768px) {
+		.table {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+</style>

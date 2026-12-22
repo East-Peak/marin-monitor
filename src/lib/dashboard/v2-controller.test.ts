@@ -17,6 +17,7 @@ const fetchers = vi.hoisted(() => ({
 	airport: vi.fn(),
 	traffic: vi.fn(),
 	marine: vi.fn(),
+	wastewater: vi.fn(),
 	fires: vi.fn(),
 	quakesWeek: vi.fn(),
 	air: vi.fn(),
@@ -55,6 +56,10 @@ vi.mock('$lib/api/marin/health-report', async (orig) => ({
 vi.mock('$lib/api/marin/airport-status', async (orig) => ({
 	...(await orig<object>()),
 	fetchAirportStatusOrThrow: fetchers.airport
+}));
+vi.mock('$lib/api/marin/wastewater', async (orig) => ({
+	...(await orig<typeof import('$lib/api/marin/wastewater')>()),
+	readWastewaterOrThrow: fetchers.wastewater
 }));
 vi.mock('$lib/api/marin/marine', async (orig) => ({
 	...(await orig<object>()),
@@ -779,6 +784,17 @@ describe('createDashboardV2Controller', () => {
 			observedAt: NOW - 120_000
 		});
 		expect(get(c.datasetOutcomes).fires).toEqual({ kind: 'live', observedAt: NOW - 60_000 });
+	});
+
+	it('wastewater loads only through ensure, timed by our check', async () => {
+		const read = { weeks: [], checkedAt: NOW - 60_000 };
+		fetchers.wastewater.mockResolvedValue(read);
+		const c = controller();
+		await c.start();
+		expect(fetchers.wastewater).not.toHaveBeenCalled();
+		await c.ensure('wastewater');
+		expect(get(c.wastewater)).toEqual(read);
+		expect(get(c.datasetOutcomes).wastewater).toEqual({ kind: 'live', observedAt: NOW - 60_000 });
 	});
 
 	it("air quality loads only through ensure, timed by AirNow's observation hour", async () => {

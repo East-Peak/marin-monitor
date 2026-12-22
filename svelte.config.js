@@ -43,6 +43,7 @@ const config = {
 					'https://*.mapbox.com',
 					'https://*.cartocdn.com',
 					'https://earthquake.usgs.gov',
+					'https://data.cdc.gov',
 					'https://api.tidesandcurrents.noaa.gov',
 					'https://services3.arcgis.com',
 					'https://www.airnowapi.org',

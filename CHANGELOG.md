@@ -6,6 +6,11 @@ All notable changes to Marin Monitor are documented here.
 
 ## 2026-12-22
 
+### Added — Pathogen Watch is back, on CDC's own levels
+
+- **Outdoors & Conditions shows COVID, flu A and RSV in wastewater at the two Marin plants still reporting** (Novato and Central Marin), with the last eight weeks. The levels are CDC's, word for word; the old panel's hand-set cutoffs are gone.
+- **No county number and no rising/falling label:** the plants have different baselines, and weekly levels jump too much to call a trend. A level is dated after two weeks and dropped after four.
+
 ### Changed — The three Cost households have new names
 
 - **Mill Valley is The Chronically Well, Larkspur is The Margin Calls, and Ross is The Tumbledowns**, on the Cost pages, the home page card and in every comparison. Their budgets are unchanged.

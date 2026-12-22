@@ -1,7 +1,7 @@
 /**
  * Outdoors & Conditions (desktop Goal 2): a pure view over the brief's own
- * hourly forecast and tides (no extra NWS or NOAA request) and four
- * status-bearing detail reads (Open-Meteo marine, CAL FIRE + NIFC, USGS 7 d, AirNow).
+ * hourly forecast and tides (no extra NWS or NOAA request) and five status-bearing
+ * detail reads (Open-Meteo marine, CAL FIRE + NIFC, USGS 7 d, AirNow, CDC wastewater).
  * A missing hour, failed read or unvouched empty list is never shown as 0 or "none".
  */
 import type { AirQualityData, EarthquakeData } from '$lib/types';
@@ -9,6 +9,7 @@ import type { AirQualityRead } from '$lib/api/marin/airnow';
 import type { FireRead, HiddenFire, V2Fire } from '$lib/api/marin/calfire';
 import type { MarineForecastRead } from '$lib/api/marin/marine';
 import type { EarthquakeRead } from '$lib/api/marin/usgs';
+import type { WastewaterRead } from '$lib/api/marin/wastewater';
 import type { HourlyForecast, HourlyPop, TideEvent } from '$lib/weather/brief';
 import type { BriefCard, BriefState } from './brief-store';
 import { stationColumns, stationKey } from './brief-desktop';
@@ -26,6 +27,7 @@ import {
 
 export const SURF_SOURCE = 'Open-Meteo marine forecast';
 export const AIR_SOURCE = 'AirNow';
+export const WASTEWATER_SOURCE = 'CDC wastewater levels';
 
 /** Each read refreshes with the page (5 min); 30 min is several missed cycles. */
 export const OUTDOORS_MAX_AGE_MS = 30 * 60_000;
@@ -35,7 +37,8 @@ export const OUTDOORS_DATASETS = {
 	marine: { id: 'marine', name: SURF_SOURCE },
 	fires: { id: 'fires', name: 'CAL FIRE + NIFC incidents' },
 	quakes: { id: 'quakes-week', name: 'USGS earthquakes, 7 days' },
-	air: { id: 'air-quality', name: 'AirNow current AQI' }
+	air: { id: 'air-quality', name: 'AirNow current AQI' },
+	wastewater: { id: 'wastewater', name: WASTEWATER_SOURCE }
 } as const;
 
 const HOURS_SHOWN = 24;
@@ -295,6 +298,7 @@ export interface OutdoorsInput {
 	fires: FireRead | null;
 	quakes: EarthquakeRead | null;
 	air: AirQualityRead | null;
+	wastewater: WastewaterRead | null;
 	outcomes: Readonly<Record<string, DatasetFetch>>;
 	now: number;
 }
@@ -330,6 +334,7 @@ export interface OutdoorsView {
 		quake: GroundRow;
 		airRow: GroundRow;
 	};
+	wastewater: Measured<WastewaterRead>;
 	status: SectionPresentation;
 }
 
@@ -372,7 +377,13 @@ export function outdoorsView(input: OutdoorsInput): OutdoorsView {
 			input.outcomes[D.quakes.id],
 			OUTDOORS_MAX_AGE_MS
 		),
-		air: datasetEntry(D.air.id, D.air.name, input.outcomes[D.air.id], AIR_MAX_AGE_MS)
+		air: datasetEntry(D.air.id, D.air.name, input.outcomes[D.air.id], AIR_MAX_AGE_MS),
+		wastewater: datasetEntry(
+			D.wastewater.id,
+			D.wastewater.name,
+			input.outcomes[D.wastewater.id],
+			OUTDOORS_MAX_AGE_MS
+		)
 	};
 	const forecast = measuredFromEntry(
 		entries.forecast,
@@ -399,6 +410,12 @@ export function outdoorsView(input: OutdoorsInput): OutdoorsView {
 		measuredFromEntry(entries.air, input.air, AIR_SOURCE, now),
 		(r) => r.reading
 	);
+	const wastewater = measuredFromEntry(
+		entries.wastewater,
+		input.wastewater,
+		WASTEWATER_SOURCE,
+		now
+	);
 	const periods = forecast.kind === 'value' ? forecast.value.periods : [];
 	const station = brief?.stationForecast;
 	const stationSettled =
@@ -406,7 +423,7 @@ export function outdoorsView(input: OutdoorsInput): OutdoorsView {
 	const stationReady = stationSettled && (!!brief?.history.value || !!station?.value);
 	const tideEvents = tides.kind === 'value' ? tides.value : [];
 	const all = Object.values(entries);
-	const valued = [forecast, tides, marine, fires, quakes, air].filter(
+	const valued = [forecast, tides, marine, fires, quakes, air, wastewater].filter(
 		(m) => m.kind === 'value'
 	).length;
 	return {
@@ -445,6 +462,7 @@ export function outdoorsView(input: OutdoorsInput): OutdoorsView {
 			quake: quakesRow(quakes, fresh),
 			airRow: airRow(air)
 		},
+		wastewater,
 		status: presentSection(all, { total: valued, matching: valued }, now)
 	};
 }

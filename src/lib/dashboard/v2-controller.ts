@@ -35,6 +35,7 @@ import { readFireIncidentsOrThrow, type FireRead } from '$lib/api/marin/calfire'
 import { readMarineForecastOrThrow, type MarineForecastRead } from '$lib/api/marin/marine';
 import { readAirQualityOrThrow, type AirQualityRead } from '$lib/api/marin/airnow';
 import { readEarthquakesWeekOrThrow, type EarthquakeRead } from '$lib/api/marin/usgs';
+import { readWastewaterOrThrow, type WastewaterRead } from '$lib/api/marin/wastewater';
 import { fetchHealthReport, type HealthReportJson } from '$lib/api/marin/health-report';
 import { fetchMarinAdvisories } from '$lib/api/marin/nws-advisories';
 import { fetchHourlyPopOrThrow } from '$lib/api/marin/nws-hourly';
@@ -279,6 +280,19 @@ function outdoorsDatasets(stores: OutdoorsStores): DatasetDef[] {
 			// The observation's own hour; with no reading, only our check has a time.
 			observedAtOf: (d) => isoOrNull(d.reading ? d.reading.observedAt : d.checkedAt),
 			maxAgeMs: AIR_MAX_AGE_MS
+		}),
+		dataset<WastewaterRead>({
+			...D.wastewater,
+			tier: 'detail',
+			load: async (signal) => ({
+				ok: true,
+				data: await readWastewaterOrThrow({ signal }),
+				dataSource: 'live'
+			}),
+			commit: (d) => stores.wastewater.set(d),
+			// When we asked. Each level carries its own week, and the card ages it from that.
+			observedAtOf: (d) => isoOrNull(d.checkedAt),
+			maxAgeMs: OUTDOORS_MAX_AGE_MS
 		})
 	];
 }
@@ -383,6 +397,7 @@ interface OutdoorsStores {
 	fires: Writable<FireRead | null>;
 	quakesWeek: Writable<EarthquakeRead | null>;
 	airQuality: Writable<AirQualityRead | null>;
+	wastewater: Writable<WastewaterRead | null>;
 }
 
 export const BRIEF_FETCHERS: BriefFetchers = {
@@ -519,6 +534,7 @@ export interface DashboardV2Controller {
 	fires: Readable<FireRead | null>;
 	quakesWeek: Readable<EarthquakeRead | null>;
 	airQuality: Readable<AirQualityRead | null>;
+	wastewater: Readable<WastewaterRead | null>;
 	/** Cost & Character's own reads, loaded through ensure(COST_DATASETS.*.id). */
 	cost: Readable<CostReads>;
 	/** News & Civic's and Events' own reads, loaded through ensure(CIVIC_DATASETS / EVENTS_DATASETS). */
@@ -545,7 +561,8 @@ export function createDashboardV2Controller(deps: ControllerDeps): DashboardV2Co
 		marine: writable(null),
 		fires: writable(null),
 		quakesWeek: writable(null),
-		airQuality: writable(null)
+		airQuality: writable(null),
+		wastewater: writable(null)
 	};
 	const cost = writable<CostReads>({
 		composite: null,
@@ -755,6 +772,7 @@ export function createDashboardV2Controller(deps: ControllerDeps): DashboardV2Co
 		fires: { subscribe: outdoors.fires.subscribe },
 		quakesWeek: { subscribe: outdoors.quakesWeek.subscribe },
 		airQuality: { subscribe: outdoors.airQuality.subscribe },
+		wastewater: { subscribe: outdoors.wastewater.subscribe },
 		cost: { subscribe: cost.subscribe },
 		civic: { subscribe: civic.subscribe },
 		datasetOutcomes: registry.outcomes,
