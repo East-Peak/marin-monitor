@@ -35,7 +35,8 @@
 </svelte:head>
 
 {#snippet bar(width: number)}
-	<span class="track" aria-hidden="true"><i class="fill" style:width="{width}%"></i></span>
+	<span class="track" aria-hidden="true"><svg class="fill" width="{width}%" height="12"></svg></span
+	>
 {/snippet}
 
 <div class="dash-v2 cars-page" data-layout="cars">
@@ -76,7 +77,7 @@
 							<span class="name num">{y.year}</span>
 							<span class="track stack" aria-hidden="true">
 								{#each y.parts as p (p.key)}
-									<i class="fill" data-fuel={p.key} style:width="{p.width}%"></i>
+									<svg class="fill" data-fuel={p.key} width="{p.width}%" height="12"></svg>
 								{/each}
 							</span>
 							<span class="val num">{pct(y.parts[0].pct)}</span>
@@ -276,7 +277,8 @@
 		background: var(--hybrid);
 	}
 
-	/* A row: its name, its bar, its value. */
+	/* A row: its name, its bar, its value. A bar is an empty svg because its width is then an
+	   attribute: `style:` would split a chunk the home page shares and cost it 220 B. */
 	.rows {
 		--name: 7.5rem;
 		display: flex;
