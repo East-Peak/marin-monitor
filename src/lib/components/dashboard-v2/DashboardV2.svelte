@@ -223,11 +223,22 @@
 			now: $clock
 		})
 	);
+	// Its own chunk: the home page's first JS stays inside its budget (phone-js-budget).
+	let CarsTile = $state.raw<typeof import('./CarsTile.svelte').default | null>(null);
+	/** Without it Cost is whole, and /cost still links to the cars page. */
+	function loadCars() {
+		void import('./CarsTile.svelte').then(
+			(m) => (CarsTile = m.default),
+			() => {}
+		);
+	}
 	function openCost() {
+		loadCars();
 		for (const id of costDatasetIds(lifestyleOn)) void controller?.ensure(id);
 	}
 	/** The phone's Cost is the Lifestyle card alone: it loads only that read. */
 	function openLifestyle() {
+		loadCars();
 		void controller?.ensure(COST_DATASETS.lifestyle.id);
 	}
 	/** Below the map, in page order; Outdoors is rendered on its own (desktop pairs it with Getting Around). */
@@ -523,13 +534,11 @@
 					<EventsSports view={events} now={$clock} onopen={openEvents} />
 				{:else if ready && s.id === 'cost' && desktop}
 					<!-- Cost's content is desktop-only for now: the phone keeps its height budget (§13.3). -->
-					<CostCharacter view={cost} now={$clock} onopen={openCost} />
+					<CostCharacter view={cost} now={$clock} Cars={CarsTile} onopen={openCost} />
 				{:else if ready && s.id === 'cost' && cost.lifestyle}
 					<!-- The phone shows the Lifestyle card alone; its height is tested populated (Decision 10). -->
 					<LifestyleCard view={cost.lifestyle} now={$clock} onopen={openLifestyle} />
-					{#await import('./CarsTile.svelte') then { default: CarsTile }}
-						<CarsTile now={$clock} line />
-					{:catch}<!-- The page is still linked from /cost. -->{/await}
+					{#if CarsTile}<CarsTile now={$clock} line />{/if}
 				{:else if !ready && (s.id === 'news' || s.id === 'events')}
 					<p class="v2-muted" data-text-role="meta">Loading…</p>
 				{:else}

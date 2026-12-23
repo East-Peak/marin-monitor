@@ -1,5 +1,22 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { parseBlsSeries } from '../../scripts/shared/bls-series.mjs';
+import { groceryInflation } from '../../src/lib/grocery/inflation';
 import { stub } from './fixtures/v2-height';
+
+/** Two columns of the row are the grocery chart's, so the layout is measured with it drawn. */
+const GROCERY = groceryInflation(
+	{
+		current: {
+			lastSuccessfulScrapeAt: '2026-11-12T15:00:00.000Z',
+			url: 'https://data.bls.gov',
+			...parseBlsSeries(
+				JSON.parse(readFileSync('tests/fixtures/costdata/bls-cuurs49bsaf11.json', 'utf8'))
+			)
+		}
+	},
+	new Date('2026-11-13T12:00:00Z')
+);
 
 /** /cars, from the DMV count in fixtures/driveway.json. */
 test('Cost links to the cars page, and it draws the count', async ({ page }) => {
@@ -27,10 +44,12 @@ for (const width of [1440, 2000]) {
 		await page.route('**/api/data/driveway', (r) =>
 			r.fulfill({ path: 'tests/e2e/fixtures/driveway.json', contentType: 'application/json' })
 		);
+		await page.route('**/api/data/grocery-inflation', (r) => r.fulfill({ json: GROCERY }));
 		await page.goto('/');
 		const tile = page.locator('#cost .idx > [data-tile="driveway"]');
 		await expect(tile.locator('[data-headline]')).toHaveText('9.6%');
 		await expect(tile.locator('[data-year]')).toHaveCount(8);
+		await expect(page.locator('#cost [data-inflation-chart]')).toBeVisible();
 		const [grid, gas, cars] = await page.evaluate(() =>
 			['', ' > [data-tile="gas"]', ' > [data-tile="driveway"]'].map((s) => {
 				const r = document.querySelector(`#cost .idx${s}`)!.getBoundingClientRect();

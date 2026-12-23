@@ -17,7 +17,18 @@
 	import InflationTile from './InflationTile.svelte';
 	import LifestyleCard from './LifestyleCard.svelte';
 
-	let { view, now, onopen }: { view: CostView; now: number; onopen: () => void } = $props();
+	let {
+		view,
+		now,
+		Cars,
+		onopen
+	}: {
+		view: CostView;
+		now: number;
+		/** The cars tile, once its chunk has loaded. */
+		Cars: typeof import('./CarsTile.svelte').default | null;
+		onopen: () => void;
+	} = $props();
 
 	// Section.svelte mounts this body only while the section is open: mounting is opening (§7).
 	onMount(() => onopen());
@@ -468,12 +479,7 @@
 					</div>
 				{/if}
 			{/each}
-			<!-- Its own chunk: the home page's first JS stays inside its budget (phone-js-budget). -->
-			{#await import('./CarsTile.svelte') then { default: CarsTile }}
-				<CarsTile {now} />
-			{:catch}
-				<!-- The page behind it is still linked from /cost. -->
-			{/await}
+			{#if Cars}<Cars {now} />{/if}
 		</div>
 	</div>
 </div>
