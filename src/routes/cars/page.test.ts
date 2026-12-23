@@ -33,6 +33,16 @@ describe('/cars', () => {
 		expect(view(cars).textContent).toMatch(/43,260.*(hides|doesn’t know)/s);
 	});
 
+	it('says which shared ZIP the count leaves out', () => {
+		expect(view(cars).textContent).toMatch(/94952/);
+	});
+
+	it('lets the keyboard reach the yearly table, which scrolls on a phone', () => {
+		const region = view(cars).querySelector('table')!.parentElement!;
+		expect(region.tabIndex).toBe(0);
+		expect(region.getAttribute('aria-label')).toBeTruthy();
+	});
+
 	it('says so when the count can’t be read, with no zero in its place', () => {
 		const el = view(null);
 		expect(el.querySelector('[data-unavailable]')).not.toBeNull();

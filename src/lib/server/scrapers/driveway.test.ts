@@ -181,6 +181,36 @@ describe('computeDriveway', () => {
 		expect(history.map((h) => h.dataYear)).toEqual([2026]);
 	});
 
+	it('publishes the newest without waiting on an older year that hangs', async () => {
+		vi.useFakeTimers();
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const answer = ckan();
+		// Never answers, not even when aborted.
+		const fetchImpl = vi.fn((input: string) =>
+			decodeURIComponent(input).includes(RESOURCES[1].id!)
+				? new Promise<Response>(() => {})
+				: answer(input)
+		);
+		const run = computeDriveway(fetchImpl);
+		await vi.advanceTimersByTimeAsync(40_000);
+		const settled = await Promise.race([run, Promise.resolve('still waiting')]);
+		vi.useRealTimers();
+		expect(settled).toMatchObject({ history: [{ dataYear: 2026 }] });
+	});
+
+	it('gives each kind of vehicle one count, when two DMV fuels are one of ours', async () => {
+		const mix = [
+			...MIX,
+			row('FORD', 'Natural Gas', '2020', 'Light', 15),
+			row('FORD', 'Other', '2020', 'Light', 3)
+		];
+		const zips = [ZIPS[0], { zip: '94924', total: 10_069, electric: 100 }];
+		const { current } = await computeDriveway(ckan({ mix, zips }));
+		expect(current.mix.filter((m) => m.fuelType === 'other')).toEqual([
+			{ make: 'Ford', fuelType: 'other', modelYear: '2020', duty: 'light', count: 18 }
+		]);
+	});
+
 	it('throws when the newest year cannot be read', async () => {
 		await expect(computeDriveway(ckan({ failing: RES_2026.id }))).rejects.toThrow(/503/);
 	});

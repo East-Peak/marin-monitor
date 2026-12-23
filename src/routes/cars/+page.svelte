@@ -85,7 +85,9 @@
 				</div>
 				<details>
 					<summary data-text-role="label">Numbers by year</summary>
-					<div class="scroll">
+					<!-- Safari gives a scrolling box no keyboard stop of its own. -->
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+					<div class="scroll" role="region" aria-label="Numbers by year" tabindex="0">
 						<table data-text-role="label">
 							<thead>
 								<tr>
@@ -168,7 +170,8 @@
 			<p class="muted" data-text-role="meta">
 				<a href={SOURCE} target="_blank" rel="noopener noreferrer"
 					>California DMV, vehicles by fuel type and ZIP code</a
-				>, counted {day(cars.asOf)}. Published once a year.
+				>, counted {day(cars.asOf)}. Published once a year, by ZIP code; 94952, mostly Petaluma,
+				reaches into Marin and is left out.
 			</p>
 		{:else}
 			<p data-text-role="body" data-unavailable>The DMV’s count can’t be read right now.</p>
@@ -230,7 +233,8 @@
 		text-decoration: none;
 	}
 	a:focus-visible,
-	summary:focus-visible {
+	summary:focus-visible,
+	.scroll:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
 	}

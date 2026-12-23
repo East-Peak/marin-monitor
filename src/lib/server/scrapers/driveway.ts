@@ -119,17 +119,24 @@ async function readMix(
 		fetchImpl,
 		`SELECT "Make", "Fuel", "Model Year", "Duty", SUM("Vehicles"::int) AS total, MAX("Date")::text AS as_of FROM "${id}" WHERE "${zip}" ${IN_MARIN} GROUP BY "Make", "Fuel", "Model Year", "Duty" ORDER BY total DESC`
 	);
-	const mix = rows.map((r): VehicleMix => {
+	const kinds = new Map<string, VehicleMix>();
+	for (const r of rows) {
 		const make = String(r['Make'] ?? '').trim();
 		const modelYear = String(r['Model Year'] ?? '').trim();
-		return {
+		const kind: VehicleMix = {
 			make: !make || HIDDEN_MAKE.test(make) ? null : titleCase(make),
 			fuelType: DMV_FUEL_TYPE_MAP[String(r['Fuel'])] ?? 'other',
 			modelYear: /^<?\d{4}$/.test(modelYear) ? modelYear : 'unknown',
 			duty: DUTY[String(r['Duty'])] ?? 'unknown',
 			count: Number(r['total'])
 		};
-	});
+		// Two of the DMV's fuels can be one of ours: a kind still gets one count.
+		const key = [kind.make, kind.fuelType, kind.modelYear, kind.duty].join('|');
+		const seen = kinds.get(key);
+		if (seen) seen.count += kind.count;
+		else kinds.set(key, kind);
+	}
+	const mix = [...kinds.values()].sort((a, b) => b.count - a.count);
 	if (mix.some((m) => !Number.isFinite(m.count))) throw new Error('DMV: a count is not a number');
 	const asOf = rows.reduce((latest, r) => {
 		const day = String(r['as_of'] ?? '').slice(0, 10);
@@ -240,6 +247,12 @@ async function readYear(fetchImpl: FetchLike, release: Release, zip: string) {
 	return { entry, mix };
 }
 
+/**
+ * How long the older years get, counted from the start. The job has 60 s, and the newest year
+ * and the write must fit whatever the older ones do.
+ */
+const OLDER_YEARS_MS = 30_000;
+
 /** An older year only adds to the trend: one that can't be read is left out, not fatal. */
 async function readOlderYear(fetchImpl: FetchLike, release: Release): Promise<DrivewayYear | null> {
 	try {
@@ -264,6 +277,13 @@ export async function computeDriveway(
 		`package_show?id=${DMV_PACKAGE_ID}`
 	);
 	const [newest, ...older] = selectReleases(resources);
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const deadline = new Promise<null>((resolve) => {
+		timer = setTimeout(() => resolve(null), OLDER_YEARS_MS);
+	});
+	const olderReads = Promise.all(
+		older.map((r) => Promise.race([readOlderYear(fetchImpl, r), deadline]))
+	);
 	const zip = await zipColumn(fetchImpl, newest);
 	const [{ entry, mix }, zips] = await Promise.all([
 		readYear(fetchImpl, newest, zip),
@@ -273,7 +293,8 @@ export async function computeDriveway(
 	if (zipTotal !== entry.totalVehicles) {
 		throw new Error(`DMV ${newest.year}: ZIPs add up to ${zipTotal}, not ${entry.totalVehicles}`);
 	}
-	const olderYears = await Promise.all(older.map((r) => readOlderYear(fetchImpl, r)));
+	const olderYears = await olderReads;
+	clearTimeout(timer);
 
 	const { id, year } = newest;
 	console.log(`[driveway] DMV ${year} (${id}): ${zipTotal.toLocaleString()} vehicles`);
