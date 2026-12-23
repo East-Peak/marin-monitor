@@ -93,12 +93,12 @@
 		return String(n);
 	}
 
-	/** EV penetration sparkline from history */
+	/** EV penetration sparkline. History is newest first; a trend reads oldest first. */
 	const evSparkline = $derived.by(() => {
 		const history = data?.history;
 		if (!history?.length) return null;
 		return buildTvSparkline(
-			history.map((entry) => {
+			[...history].reverse().map((entry) => {
 				const ev = entry.fuelBreakdown.find((fuel) => fuel.fuelType === 'battery-electric');
 				return ev?.pct ?? null;
 			}),

@@ -6,6 +6,12 @@ All notable changes to Marin Monitor are documented here.
 
 ## 2026-12-22
 
+### Added — Cars: what Marin drives
+
+- **`/cars` shows the DMV's yearly count of Marin vehicles**: electric and hybrid share since 2019, electric share by ZIP code, top makes and model years. It is linked from Cost.
+- **Every year is now the DMV's own number.** The stored 2024 entry was a placeholder (17,429 electric cars; the DMV counted 14,088), so the TV's trend was wrong; it was also drawn newest year first. Bolinas and the post-office-box ZIPs, about 4,500 vehicles, were missing.
+- **`/api/data/driveway` carries the whole breakdown** (`current.mix`): make, fuel, model year and light or heavy, with counts. The DMV publishes no colors or body types.
+
 ### Added — Pathogen Watch names rarer viruses when CDC finds them
 
 - **Measles, mpox and bird flu (H5) share one quiet line while CDC's Marin samples are clear**, dated by plant. A hit gets its own row, and a line on the TV, until four weeks pass without another. CDC only says found or not found for these, so they have no level.

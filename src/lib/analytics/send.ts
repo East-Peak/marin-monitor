@@ -18,6 +18,7 @@ const PAGES = new Set([
 	'/map',
 	'/tv',
 	'/cost',
+	'/cars',
 	...HOUSEHOLDS.map((household) => `/cost/${household}`)
 ]);
 

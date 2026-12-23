@@ -106,13 +106,19 @@ describe('send', () => {
 		expect(JSON.stringify(properties)).not.toContain(leak);
 	});
 
-	it.each(['/', '/map', '/tv', '/cost', '/cost/larkspur', '/cost/mill-valley', '/cost/ross'])(
-		'names the page %s',
-		async (path) => {
-			(await load())('phc_x', '$pageview', {}, moment(`https://m.com${path}`));
-			expect(bodies()[0].properties.$pathname).toBe(path);
-		}
-	);
+	it.each([
+		'/',
+		'/map',
+		'/tv',
+		'/cars',
+		'/cost',
+		'/cost/larkspur',
+		'/cost/mill-valley',
+		'/cost/ross'
+	])('names the page %s', async (path) => {
+		(await load())('phc_x', '$pageview', {}, moment(`https://m.com${path}`));
+		expect(bodies()[0].properties.$pathname).toBe(path);
+	});
 
 	it('asks PostHog to derive no location', async () => {
 		(await load())('phc_x', '$pageview', {}, moment());

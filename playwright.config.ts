@@ -9,9 +9,10 @@ const SSR_SPEC = /(dashboard-v2|map-explore)-ssr\.spec\.ts/;
 const SSR_PORT = 4174;
 /**
  * The Lifestyle Index's specs run against its own preview with the flag on and an engine-written
- * seed (LIFE2); every other server has the flag off, as production does.
+ * seed (LIFE2); every other server has the flag off, as production does. The cars page's spec
+ * runs there too, since it starts from Cost.
  */
-const LIFESTYLE_SPEC = /lifestyle.*\.spec\.ts/;
+const LIFESTYLE_SPEC = /(lifestyle.*|[\\/]cars)\.spec\.ts/;
 const LIFESTYLE_PORT = 4175;
 /** The date that server believes it is: between the seed's run and the first 2027 change. */
 export const LIFESTYLE_NOW = '2026-12-21T20:00:00.000Z';
@@ -20,7 +21,8 @@ const LIFESTYLE_ENV = {
 	NWS_ALERTS_FIXTURE: '/dev/null',
 	LIFESTYLE_INDEX: 'on',
 	LIFESTYLE_HIGHLIGHTS: 'on',
-	LIFESTYLE_FIXTURE: 'tests/e2e/fixtures/lifestyle-index.json'
+	LIFESTYLE_FIXTURE: 'tests/e2e/fixtures/lifestyle-index.json',
+	DRIVEWAY_FIXTURE: 'tests/e2e/fixtures/driveway.json'
 };
 /**
  * The phone audit (MOBILE1): `@phone` tests run on an iPhone (WebKit) and a Pixel (Chromium),

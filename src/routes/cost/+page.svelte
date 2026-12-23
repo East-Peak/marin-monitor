@@ -60,6 +60,7 @@
 				{#each households as h (h.slug)}
 					<a class="hit-44" href="/cost/{h.slug}">{h.town}</a>
 				{/each}
+				<a class="hit-44" href="/cars" data-cars-link>Cars</a>
 			</span>
 		</nav>
 

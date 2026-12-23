@@ -246,6 +246,11 @@ const housingData: HousingMetric[] = [
 const drivewayData: DrivewayData = {
 	current: {
 		timestamp: '2026-04-03T00:00:00Z',
+		asOf: '2023-12-31',
+		hiddenMakes: 0,
+		modelYears: [],
+		zips: [],
+		mix: [],
 		dataYear: 2024,
 		totalVehicles: 210586,
 		topMakes: [
@@ -268,6 +273,7 @@ const drivewayData: DrivewayData = {
 	history: [
 		{
 			timestamp: '2026-04-03T00:00:00Z',
+			asOf: '2023-12-31',
 			dataYear: 2024,
 			totalVehicles: 210586,
 			topMakes: [],
@@ -330,5 +336,19 @@ describe('tv index cards', () => {
 		const svgs = container.querySelectorAll('svg');
 		expect(svgs).toHaveLength(1);
 		expect(svgs[0].querySelector('path[d]')).not.toBeNull();
+	});
+
+	it('draws the driveway EV trend oldest year first, so growth rises', () => {
+		const at = (dataYear: number, pct: number) => ({
+			...drivewayData.history[0],
+			dataYear,
+			fuelBreakdown: [{ fuelType: 'battery-electric' as const, count: 1, pct }]
+		});
+		const { container } = render(TvDrivewayCard, {
+			props: { data: { ...drivewayData, history: [at(2026, 9.6), at(2025, 8.1), at(2024, 6.6)] } }
+		});
+		const d = container.querySelector('svg path[stroke]')!.getAttribute('d')!;
+		const ys = d.match(/-?[\d.]+/g)!.map(Number);
+		expect(ys.at(-1)!).toBeLessThan(ys[1]);
 	});
 });
