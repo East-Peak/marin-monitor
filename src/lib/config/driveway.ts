@@ -20,15 +20,27 @@ export const CKAN_API_BASE = 'https://data.ca.gov/api/3/action';
  */
 export const DMV_PACKAGE_ID = 'vehicle-fuel-type-count-by-zip-code';
 
-/** Columns the aggregate SQL reads; the resource must have all of them. */
-export const DMV_REQUIRED_COLUMNS = ['ZIP Code', 'Fuel', 'Make', 'Vehicles'] as const;
+/** Columns the SQL reads, beside the ZIP column, whose spelling varies; the resource must have all of them. */
+export const DMV_REQUIRED_COLUMNS = [
+	'Date',
+	'Fuel',
+	'Make',
+	'Model Year',
+	'Duty',
+	'Vehicles'
+] as const;
 
-/** All Marin County ZIP codes (30 ZIPs) */
+/** Every Marin ZIP code, post-office boxes included: cars are registered to those too. */
 export const MARIN_ZIPS = [
 	'94901',
 	'94903',
 	'94904',
+	'94912',
+	'94913',
+	'94914',
+	'94915',
 	'94920',
+	'94924',
 	'94925',
 	'94929',
 	'94930',
@@ -38,9 +50,11 @@ export const MARIN_ZIPS = [
 	'94939',
 	'94940',
 	'94941',
+	'94942',
 	'94945',
 	'94946',
 	'94947',
+	'94948',
 	'94949',
 	'94950',
 	'94956',
@@ -53,8 +67,12 @@ export const MARIN_ZIPS = [
 	'94970',
 	'94971',
 	'94973',
+	'94974',
+	'94976',
+	'94977',
 	'94978',
-	'94979'
+	'94979',
+	'94998'
 ] as const;
 
 /** Human-readable labels for fuel types */
@@ -107,7 +125,9 @@ export const DMV_FUEL_TYPE_MAP: Record<string, FuelType> = {
 	'Diesel and Diesel Hybrid': 'diesel',
 	'Flex-Fuel': 'flex-fuel',
 	'Hydrogen Fuel Cell': 'hydrogen',
+	'plug-in hydrogen': 'hydrogen',
 	'Natural Gas': 'other',
+	Unk: 'other',
 	Other: 'other'
 };
 
@@ -115,5 +135,5 @@ export const DMV_FUEL_TYPE_MAP: Record<string, FuelType> = {
  * Marin total from the 1/1/2024 DMV release, the reference for a plausibility
  * check: a live total far from it means a broken query, not a changed county.
  */
-export const MARIN_2024_TOTAL_VEHICLES = 210_586;
+export const MARIN_2024_TOTAL_VEHICLES = 213_375;
 export const MARIN_TOTAL_TOLERANCE = 0.15;

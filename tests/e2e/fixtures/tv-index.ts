@@ -195,6 +195,11 @@ export async function stubTvIndex(page: Page, now = Date.now()) {
 	const driveway: DrivewayData = {
 		current: {
 			...read,
+			asOf: '2025-12-31',
+			hiddenMakes: 0,
+			modelYears: [],
+			zips: [],
+			mix: [],
 			dataYear: 2026,
 			totalVehicles: 210429,
 			topMakes: [

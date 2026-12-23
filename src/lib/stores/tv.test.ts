@@ -305,6 +305,11 @@ describe('buildIdxTickerItems', () => {
 			driveway: {
 				current: {
 					timestamp: '2026-04-01',
+					asOf: '2025-12-31',
+					hiddenMakes: 0,
+					modelYears: [],
+					zips: [],
+					mix: [],
 					dataYear: 2025,
 					totalVehicles: 200000,
 					topMakes: [],

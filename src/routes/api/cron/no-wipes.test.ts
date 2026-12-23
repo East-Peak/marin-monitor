@@ -26,11 +26,11 @@ vi.mock('$lib/server/scrapers/ev-charging', async (original) => {
 });
 vi.mock('$lib/server/scrapers/driveway', async (original) => {
 	const real = await original<typeof import('$lib/server/scrapers/driveway')>();
-	return { ...real, computeDrivewaySnapshot: vi.fn(real.computeDrivewaySnapshot) };
+	return { ...real, computeDriveway: vi.fn(real.computeDriveway) };
 });
 
 const { scrapeEvCharging } = await import('$lib/server/scrapers/ev-charging');
-const { computeDrivewaySnapshot } = await import('$lib/server/scrapers/driveway');
+const { computeDriveway } = await import('$lib/server/scrapers/driveway');
 
 const HANDLERS = {
 	'sync-gas-prices': (await import('./sync-gas-prices/+server')).GET,
@@ -71,7 +71,7 @@ const run = (job: Job) =>
 /** What was stored before the run: one older reading each. */
 const GOOD = JSON.stringify({
 	current: null,
-	history: [{ timestamp: '2026-12-01T00:00:00.000Z', dataYear: 2020 }]
+	history: [{ timestamp: '2026-12-01T00:00:00.000Z', asOf: '2020-01-01', dataYear: 2020 }]
 });
 
 type Upstream = (url: string, init?: RequestInit) => Response | Promise<Response>;
@@ -98,7 +98,7 @@ beforeEach(() => {
 afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
-	for (const scrape of [scrapeEvCharging, computeDrivewaySnapshot]) vi.mocked(scrape).mockReset();
+	for (const scrape of [scrapeEvCharging, computeDriveway]) vi.mocked(scrape).mockReset();
 });
 
 async function expectNothingWritten(job: Job) {
@@ -138,13 +138,15 @@ describe('when its own history cannot be read', () => {
 			timestamp: '2026-12-21T00:00:00.000Z',
 			stationCount: 238
 		} as never);
-		vi.mocked(computeDrivewaySnapshot).mockResolvedValueOnce({
+		const year = {
 			timestamp: '2026-12-21T00:00:00.000Z',
+			asOf: '2025-12-31',
 			dataYear: 2026,
-			totalVehicles: 210427,
+			totalVehicles: 214976,
 			topMakes: [],
 			fuelBreakdown: []
-		} as never);
+		};
+		vi.mocked(computeDriveway).mockResolvedValueOnce({ current: year, history: [year] } as never);
 	}
 
 	it.each(WITH_HISTORY.flatMap((job) => READ_FAULTS.map((fault) => [job, fault] as const)))(

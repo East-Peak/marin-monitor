@@ -36,7 +36,6 @@ export type PanelId =
 	| 'wine-index'
 	| 'school-tuition'
 	| 'fitness'
-	| 'driveway'
 	| 'composite'
 	| '311';
 
@@ -152,11 +151,6 @@ export const PANELS: Record<PanelId, PanelConfig> = {
 		priority: 3,
 		description: 'Drop-in class prices at fitness studios across Marin, color-coded by type'
 	},
-	driveway: {
-		name: 'The Marin Driveway Index',
-		priority: 3,
-		description: 'Vehicle registrations by make and fuel type from California DMV data'
-	},
 	composite: {
 		name: 'Cost of Being Marin',
 		priority: 1,
@@ -196,7 +190,6 @@ const CURATED_PANEL_ORDER: PanelId[] = [
 	'wine-index',
 	'fitness',
 	'school-tuition',
-	'driveway',
 	'ev-charging',
 	'cycling',
 	'shows',

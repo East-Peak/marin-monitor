@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { computeDrivewaySnapshot, selectNewestResource } from './driveway';
+import { computeDriveway, selectReleases } from './driveway';
 
 const RES_2026 = {
 	id: 'b459d957-5d94-4b10-999d-770419870364',
@@ -15,114 +15,227 @@ const RESOURCES = [
 	},
 	{ id: 'dict', name: 'Data Dictionary', datastore_active: false }
 ];
-const FIELDS = ['_id', 'Date', 'ZIP Code', 'Model Year', 'Fuel', 'Make', 'Duty', 'Vehicles'].map(
-	(id) => ({ id, type: 'text' })
-);
-const MAKES = [
-	{ Make: 'TOYOTA', total: '26000' },
-	{ Make: 'TESLA', total: '9000' },
-	{ Make: 'OTHER/UNK', total: '500' }
+
+type Row = Record<string, string | number>;
+const fieldsWith = (zipColumn: string) =>
+	['_id', 'Date', zipColumn, 'Model Year', 'Fuel', 'Make', 'Duty', 'Vehicles'].map((id) => ({
+		id,
+		type: 'text'
+	}));
+const row = (Make: string, Fuel: string, ModelYear: string, Duty: string, total: number): Row => ({
+	Make,
+	Fuel,
+	'Model Year': ModelYear,
+	Duty,
+	total,
+	as_of: '2025-12-31'
+});
+const MIX = [
+	row('TOYOTA', 'Gasoline', '<2012', 'Light', 150_000),
+	row('OTHER/UNK', 'Diesel and Diesel Hybrid', 'Unk', 'Heavy', 30_000),
+	row('TESLA', 'Battery Electric', '2024', 'Light', 20_000),
+	row('TOYOTA', 'Hybrid Gasoline', '2024', 'Light', 10_000),
+	row('TOYOTA', 'Hydrogen Fuel Cell', '2020', 'Light', 50),
+	row('FORD', 'plug-in hydrogen', '2025', 'Light', 1)
 ];
-const FUELS = [
-	{ Fuel: 'Gasoline', total: '153992' },
-	{ Fuel: 'Battery Electric', total: '20405' },
-	{ Fuel: 'Hybrid Gasoline', total: '18816' },
-	{ Fuel: 'Plug-in Hybrid', total: '6499' },
-	{ Fuel: 'Diesel and Diesel Hybrid', total: '6085' },
-	{ Fuel: 'Flex-Fuel', total: '4560' },
-	{ Fuel: 'Hydrogen Fuel Cell', total: '52' },
-	{ Fuel: 'Natural Gas', total: '15' },
-	{ Fuel: 'Other', total: '3' }
+const ZIPS = [
+	{ zip: '94920', total: 200_000, electric: 20_000 },
+	{ zip: '94924', total: '10051', electric: '100' }
 ];
 
 const ok = (result: unknown) =>
 	new Response(JSON.stringify({ success: true, result }), { status: 200 });
 
+/** The state's API: 2026 spells the column "ZIP Code", 2025 (here) "Zip Code" as 2019–2021 do. */
 function ckan(
-	overrides: { resources?: object[]; fields?: object[]; fuels?: object[]; makes?: object[] } = {}
+	overrides: {
+		resources?: object[];
+		fields?: object[];
+		mix?: Row[];
+		zips?: Row[];
+		failing?: string;
+	} = {}
 ) {
 	return vi.fn(async (input: string | URL) => {
 		const url = new URL(String(input));
 		if (url.pathname.endsWith('/package_show'))
 			return ok({ resources: overrides.resources ?? RESOURCES });
-		if (url.pathname.endsWith('/datastore_search'))
-			return ok({ fields: overrides.fields ?? FIELDS, records: [] });
 		const sql = url.searchParams.get('sql') ?? '';
+		const id = url.searchParams.get('resource_id') ?? /FROM "([^"]+)"/.exec(sql)?.[1];
+		if (id === overrides.failing) return new Response('down', { status: 503 });
+		if (url.pathname.endsWith('/datastore_search'))
+			return ok({
+				fields: overrides.fields ?? fieldsWith(id === RES_2026.id ? 'ZIP Code' : 'Zip Code'),
+				records: []
+			});
 		return ok({
-			records: sql.includes('"Make"') ? (overrides.makes ?? MAKES) : (overrides.fuels ?? FUELS)
+			records: sql.includes('AS zip') ? (overrides.zips ?? ZIPS) : (overrides.mix ?? MIX)
 		});
 	});
 }
+const sqlsOf = (fetchImpl: ReturnType<typeof ckan>) =>
+	fetchImpl.mock.calls
+		.map(([u]) => new URL(String(u)).searchParams.get('sql'))
+		.filter((q): q is string => !!q);
 
-describe('selectNewestResource', () => {
-	it('picks the newest 1/1/YYYY datastore resource and reads its year from the name', () => {
-		expect(selectNewestResource(RESOURCES)).toEqual({ id: RES_2026.id, year: 2026 });
+describe('selectReleases', () => {
+	it('lists the yearly releases newest first, each year read from its name', () => {
+		expect(selectReleases([RESOURCES[1], RESOURCES[2], RES_2026])).toEqual([
+			{ id: RES_2026.id, year: 2026 },
+			{ id: RESOURCES[1].id, year: 2025 }
+		]);
 	});
 
 	it('refuses to fall back to an older release when the newest is not queryable', () => {
 		const resources = [{ ...RES_2026, datastore_active: false }, RESOURCES[1]];
-		expect(() => selectNewestResource(resources)).toThrow(/2026.*not queryable/);
+		expect(() => selectReleases(resources)).toThrow(/2026.*not queryable/);
+	});
+
+	it('skips an older release that is not queryable', () => {
+		const resources = [RES_2026, { ...RESOURCES[1], datastore_active: false }];
+		expect(selectReleases(resources).map((r) => r.year)).toEqual([2026]);
 	});
 
 	it('rejects a resource id that is not a UUID before it reaches SQL', () => {
 		const resources = [{ ...RES_2026, id: 'x" ; DROP TABLE t; --' }];
-		expect(() => selectNewestResource(resources)).toThrow(/resource id/);
+		expect(() => selectReleases(resources)).toThrow(/resource id/);
 	});
 
 	it('throws when the package has no usable resource', () => {
-		expect(() => selectNewestResource([RESOURCES[2]])).toThrow(/no datastore resource/);
+		expect(() => selectReleases([RESOURCES[2]])).toThrow(/no datastore resource/);
 	});
 });
 
-describe('computeDrivewaySnapshot', () => {
-	it('queries the newest resource by the live column names, never the retired fixed ID', async () => {
+describe('computeDriveway', () => {
+	it('reads every release, whichever way it spells the ZIP column', async () => {
 		const fetchImpl = ckan();
-		const snapshot = await computeDrivewaySnapshot(fetchImpl);
-		const sqls = fetchImpl.mock.calls
-			.map(([u]) => new URL(String(u)).searchParams.get('sql'))
-			.filter(Boolean) as string[];
-		expect(sqls).toHaveLength(2);
-		for (const sql of sqls) {
-			expect(sql).toContain(`FROM "${RES_2026.id}"`);
-			expect(sql).toContain('"ZIP Code" IN (');
-			expect(sql).toContain('SUM("Vehicles"::int)');
-			expect(sql).not.toContain('52a74e3a-6bc4-4068-a28c-c1a81e637811');
-		}
-		expect(snapshot.dataYear).toBe(2026);
-		expect(snapshot.lastSuccessfulScrapeAt).toBe(snapshot.timestamp);
+		const { current, history } = await computeDriveway(fetchImpl);
+		expect(history.map((h) => h.dataYear)).toEqual([2026, 2025]);
+		expect(current.dataYear).toBe(2026);
+		expect(current.lastSuccessfulScrapeAt).toBe(current.timestamp);
+		const sqls = sqlsOf(fetchImpl);
+		expect(sqls.find((q) => q.includes(RES_2026.id))).toContain('"ZIP Code" IN (');
+		expect(sqls.find((q) => q.includes(RESOURCES[1].id!))).toContain('"Zip Code" IN (');
 	});
 
-	it('produces Marin totals within tolerance of the 2024 reference (210,586)', async () => {
-		const snapshot = await computeDrivewaySnapshot(ckan());
-		expect(snapshot.totalVehicles).toBe(210_427);
-		expect(Math.abs(snapshot.totalVehicles - 210_586) / 210_586).toBeLessThan(0.15);
-		expect(snapshot.topMakes.map((m) => m.make)).toEqual(['Toyota', 'Tesla']);
+	it('asks for Bolinas and the post-office-box ZIPs too', async () => {
+		const fetchImpl = ckan();
+		await computeDriveway(fetchImpl);
+		for (const zip of ['94924', '94912', '94942', '94948', '94977'])
+			expect(sqlsOf(fetchImpl)[0]).toContain(`'${zip}'`);
 	});
 
-	it('maps the current DMV fuel labels (no more "(BEV)"/"(PHEV)" suffixes)', async () => {
-		const { fuelBreakdown, funStats } = await computeDrivewaySnapshot(ckan());
-		const byType = Object.fromEntries(fuelBreakdown.map((f) => [f.fuelType, f.count]));
-		expect(byType['battery-electric']).toBe(20405);
-		expect(byType['plug-in-hybrid']).toBe(6499);
-		expect(funStats.hydrogen).toBe(52);
+	it('adds the rows up by fuel, make and model year', async () => {
+		const { current } = await computeDriveway(ckan());
+		expect(current.totalVehicles).toBe(210_051);
+		expect(current.asOf).toBe('2025-12-31');
+		const byFuel = Object.fromEntries(current.fuelBreakdown.map((f) => [f.fuelType, f.count]));
+		expect(byFuel).toEqual({
+			gasoline: 150_000,
+			'battery-electric': 20_000,
+			hybrid: 10_000,
+			diesel: 30_000,
+			hydrogen: 51
+		});
+		expect(current.topMakes).toEqual([
+			{ make: 'Toyota', count: 160_050 },
+			{ make: 'Tesla', count: 20_000 },
+			{ make: 'Ford', count: 1 }
+		]);
+		expect(current.hiddenMakes).toBe(30_000);
+		expect(current.funStats).toMatchObject({ tesla: 20_000, hydrogen: 51 });
+		expect(current.modelYears).toEqual([
+			{ year: '2025', count: 1 },
+			{ year: '2024', count: 30_000 },
+			{ year: '2020', count: 50 },
+			{ year: '<2012', count: 150_000 },
+			{ year: 'unknown', count: 30_000 }
+		]);
+	});
+
+	it('gives each ZIP its vehicles and its electric ones', async () => {
+		const { current } = await computeDriveway(ckan());
+		expect(current.zips).toEqual([
+			{ zip: '94920', total: 200_000, electric: 20_000 },
+			{ zip: '94924', total: 10_051, electric: 100 }
+		]);
+	});
+
+	it('keeps the whole breakdown, one entry per kind of vehicle, a hidden make as null', async () => {
+		const { current } = await computeDriveway(ckan());
+		expect(current.mix).toHaveLength(MIX.length);
+		expect(current.mix.reduce((n, m) => n + m.count, 0)).toBe(current.totalVehicles);
+		expect(current.mix[0]).toEqual({
+			make: 'Toyota',
+			fuelType: 'gasoline',
+			modelYear: '<2012',
+			duty: 'light',
+			count: 150_000
+		});
+		expect(current.mix[1]).toMatchObject({ make: null, duty: 'heavy', modelYear: 'unknown' });
+	});
+
+	it('leaves out an older year it cannot read, and still publishes the newest', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const { history } = await computeDriveway(ckan({ failing: RESOURCES[1].id }));
+		expect(history.map((h) => h.dataYear)).toEqual([2026]);
+	});
+
+	it('publishes the newest without waiting on an older year that hangs', async () => {
+		vi.useFakeTimers();
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const answer = ckan();
+		// Never answers, not even when aborted.
+		const fetchImpl = vi.fn((input: string) =>
+			decodeURIComponent(input).includes(RESOURCES[1].id!)
+				? new Promise<Response>(() => {})
+				: answer(input)
+		);
+		const run = computeDriveway(fetchImpl);
+		await vi.advanceTimersByTimeAsync(40_000);
+		const settled = await Promise.race([run, Promise.resolve('still waiting')]);
+		vi.useRealTimers();
+		expect(settled).toMatchObject({ history: [{ dataYear: 2026 }] });
+	});
+
+	it('gives each kind of vehicle one count, when two DMV fuels are one of ours', async () => {
+		const mix = [
+			...MIX,
+			row('FORD', 'Natural Gas', '2020', 'Light', 15),
+			row('FORD', 'Other', '2020', 'Light', 3)
+		];
+		const zips = [ZIPS[0], { zip: '94924', total: 10_069, electric: 100 }];
+		const { current } = await computeDriveway(ckan({ mix, zips }));
+		expect(current.mix.filter((m) => m.fuelType === 'other')).toEqual([
+			{ make: 'Ford', fuelType: 'other', modelYear: '2020', duty: 'light', count: 18 }
+		]);
+	});
+
+	it('throws when the newest year cannot be read', async () => {
+		await expect(computeDriveway(ckan({ failing: RES_2026.id }))).rejects.toThrow(/503/);
 	});
 
 	it('throws when a column the SQL needs is missing from the resource', async () => {
-		const fields = FIELDS.filter((f) => f.id !== 'Vehicles');
-		await expect(computeDrivewaySnapshot(ckan({ fields }))).rejects.toThrow(/Vehicles/);
+		const fields = fieldsWith('ZIP Code').filter((f) => f.id !== 'Vehicles');
+		await expect(computeDriveway(ckan({ fields }))).rejects.toThrow(/Vehicles/);
 	});
 
 	it('throws on an implausible Marin total rather than publishing it', async () => {
-		const fuels = [{ Fuel: 'Gasoline', total: '1200' }];
-		await expect(computeDrivewaySnapshot(ckan({ fuels }))).rejects.toThrow(/implausible/);
+		const mix = [row('TOYOTA', 'Gasoline', '2020', 'Light', 1200)];
+		await expect(computeDriveway(ckan({ mix }))).rejects.toThrow(/implausible/);
 	});
 
-	it('throws when the make aggregate comes back empty', async () => {
-		await expect(computeDrivewaySnapshot(ckan({ makes: [] }))).rejects.toThrow(/makes/);
+	it('throws when the ZIPs do not add up to the county', async () => {
+		await expect(computeDriveway(ckan({ zips: [ZIPS[0]] }))).rejects.toThrow(/ZIPs add up/);
+	});
+
+	it('throws when every make is hidden', async () => {
+		const mix = [row('OTHER/UNK', 'Gasoline', '2020', 'Light', 210_000)];
+		await expect(computeDriveway(ckan({ mix }))).rejects.toThrow(/makes/);
 	});
 
 	it('throws when CKAN is down — no hardcoded fallback is ever returned', async () => {
 		const fetchImpl = vi.fn(async () => new Response('down', { status: 503 }));
-		await expect(computeDrivewaySnapshot(fetchImpl)).rejects.toThrow(/503/);
+		await expect(computeDriveway(fetchImpl)).rejects.toThrow(/503/);
 	});
 });

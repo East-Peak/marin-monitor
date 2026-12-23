@@ -1,26 +1,14 @@
 import { put } from '@vercel/blob';
 import { env } from '$env/dynamic/private';
-import { computeDrivewaySnapshot } from '$lib/server/scrapers/driveway';
+import { computeDriveway } from '$lib/server/scrapers/driveway';
 import { verifyCronAuth } from '$lib/server/cron-auth';
 import { cronErrorResponse } from '$lib/server/cron-response';
 import { readHistory } from '$lib/server/stored-json';
 import { DRIVEWAY_BLOB_KEY, MAX_DRIVEWAY_HISTORY } from '$lib/config/driveway';
 import type { RequestHandler } from './$types';
-import type { DrivewayData, DrivewaySnapshot } from '$lib/types/driveway';
+import type { DrivewayData, DrivewayYear } from '$lib/types/driveway';
 
 export const config = { maxDuration: 60 };
-
-/** Convert snapshot to history entry (same shape -- vehicle data is already compact) */
-function toHistoryEntry(snapshot: DrivewaySnapshot): DrivewayData['history'][number] {
-	return {
-		timestamp: snapshot.timestamp,
-		dataYear: snapshot.dataYear,
-		totalVehicles: snapshot.totalVehicles,
-		topMakes: snapshot.topMakes,
-		fuelBreakdown: snapshot.fuelBreakdown,
-		funStats: snapshot.funStats
-	};
-}
 
 export const GET: RequestHandler = async ({ request }) => {
 	const authError = verifyCronAuth(request);
@@ -28,24 +16,20 @@ export const GET: RequestHandler = async ({ request }) => {
 
 	const start = Date.now();
 	try {
-		const stored = await readHistory<DrivewayData['history'][number]>(DRIVEWAY_BLOB_KEY);
+		const stored = await readHistory<Partial<DrivewayYear>>(DRIVEWAY_BLOB_KEY);
+		const { current: snapshot, history: published } = await computeDriveway();
 
-		const snapshot = await computeDrivewaySnapshot();
-
-		// Deduplicate by dataYear -- only keep the latest snapshot for each year
-		const historyMap = new Map<number, DrivewayData['history'][number]>();
-		for (const entry of stored) {
-			historyMap.set(entry.dataYear, entry);
-		}
-		historyMap.set(snapshot.dataYear, toHistoryEntry(snapshot));
-
-		const history = [...historyMap.values()]
-			.sort((a, b) => b.dataYear - a.dataYear)
-			.slice(0, MAX_DRIVEWAY_HISTORY);
+		// A year the state has retired stays as stored. One without the DMV's own date is a
+		// placeholder from before the job read real counts (2026-12-22).
+		const years = new Map<number, DrivewayYear>();
+		for (const entry of stored) if (entry.asOf) years.set(entry.dataYear!, entry as DrivewayYear);
+		for (const entry of published) years.set(entry.dataYear, entry);
 
 		const data: DrivewayData = {
 			current: snapshot,
-			history
+			history: [...years.values()]
+				.sort((a, b) => b.dataYear - a.dataYear)
+				.slice(0, MAX_DRIVEWAY_HISTORY)
 		};
 
 		await put(DRIVEWAY_BLOB_KEY, JSON.stringify(data), {
