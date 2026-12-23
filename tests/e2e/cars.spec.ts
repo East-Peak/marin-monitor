@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { stub } from './fixtures/v2-height';
 
 /** /cars, from the DMV count in fixtures/driveway.json. */
 test('Cost links to the cars page, and it draws the count', async ({ page }) => {
@@ -18,3 +19,27 @@ test('Cost links to the cars page, and it draws the count', async ({ page }) => 
 	await page.getByText('Numbers by year').click();
 	await expect(page.getByRole('row', { name: /^2024/ })).toContainText('14,088');
 });
+
+for (const width of [1440, 2000]) {
+	test(`the home page's cars tile finishes the last row of Cost at ${width}`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 1000 });
+		await stub(page);
+		await page.route('**/api/data/driveway', (r) =>
+			r.fulfill({ path: 'tests/e2e/fixtures/driveway.json', contentType: 'application/json' })
+		);
+		await page.goto('/');
+		const tile = page.locator('#cost .idx > [data-tile="driveway"]');
+		await expect(tile.locator('[data-headline]')).toHaveText('9.6%');
+		await expect(tile.locator('[data-year]')).toHaveCount(8);
+		const [grid, gas, cars] = await page.evaluate(() =>
+			['', ' > [data-tile="gas"]', ' > [data-tile="driveway"]'].map((s) => {
+				const r = document.querySelector(`#cost .idx${s}`)!.getBoundingClientRect();
+				return { top: r.top, right: r.right };
+			})
+		);
+		expect(Math.abs(cars.top - gas.top)).toBeLessThan(1);
+		expect(Math.abs(cars.right - grid.right)).toBeLessThan(1);
+		await tile.getByRole('link').click();
+		await expect(page).toHaveURL(/\/cars$/);
+	});
+}

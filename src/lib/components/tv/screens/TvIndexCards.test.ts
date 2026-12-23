@@ -351,4 +351,23 @@ describe('tv index cards', () => {
 		const ys = d.match(/-?[\d.]+/g)!.map(Number);
 		expect(ys.at(-1)!).toBeLessThan(ys[1]);
 	});
+
+	it('ranks Tesla from the makes, and says nothing when it is not among them', () => {
+		const current = drivewayData.current!;
+		const card = (topMakes: typeof current.topMakes) =>
+			render(TvDrivewayCard, {
+				props: { data: { ...drivewayData, current: { ...current, topMakes } } }
+			}).container.textContent!;
+		expect(
+			card([...current.topMakes, { make: 'Ford', count: 9 }, { make: 'Tesla', count: 8 }])
+		).toContain('Teslas (#4 overall)');
+		expect(card(current.topMakes)).not.toContain('overall');
+	});
+
+	it('gives the fully electric share, the same measure its trend draws', () => {
+		const text = render(TvDrivewayCard, { props: { data: drivewayData } }).container.textContent!;
+		expect(text).toContain('8.3%');
+		expect(text).toContain('Fully electric');
+		expect(text).not.toContain('11%');
+	});
 });

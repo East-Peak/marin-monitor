@@ -468,6 +468,12 @@
 					</div>
 				{/if}
 			{/each}
+			<!-- Its own chunk: the home page's first JS stays inside its budget (phone-js-budget). -->
+			{#await import('./CarsTile.svelte') then { default: CarsTile }}
+				<CarsTile {now} />
+			{:catch}
+				<!-- The page behind it is still linked from /cost. -->
+			{/await}
 		</div>
 	</div>
 </div>

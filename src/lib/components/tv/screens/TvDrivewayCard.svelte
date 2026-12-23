@@ -32,13 +32,13 @@
 	/** Gasoline percentage for headline stat */
 	const gasPct = $derived(snapshot?.fuelBreakdown.find((f) => f.fuelType === 'gasoline')?.pct ?? 0);
 
-	/** EV share (BEV + PHEV) */
-	const evShare = $derived.by(() => {
-		if (!snapshot?.fuelBreakdown) return 0;
-		const bev = snapshot.fuelBreakdown.find((f) => f.fuelType === 'battery-electric')?.pct ?? 0;
-		const phev = snapshot.fuelBreakdown.find((f) => f.fuelType === 'plug-in-hybrid')?.pct ?? 0;
-		return Math.round((bev + phev) * 100) / 100;
-	});
+	/** Fully electric only, as the trend beside it and /cars count it. */
+	const electricPct = $derived(
+		snapshot?.fuelBreakdown.find((f) => f.fuelType === 'battery-electric')?.pct ?? 0
+	);
+
+	/** Tesla's place among the makes; 0 when it isn't listed. */
+	const teslaRank = $derived((snapshot?.topMakes.findIndex((m) => m.make === 'Tesla') ?? -1) + 1);
 
 	function fmtCount(n: number): string {
 		return n.toLocaleString('en-US');
@@ -93,7 +93,7 @@
 		return String(n);
 	}
 
-	/** EV penetration sparkline. History is newest first; a trend reads oldest first. */
+	/** Electric share by year. History is newest first; a trend reads oldest first. */
 	const evSparkline = $derived.by(() => {
 		const history = data?.history;
 		if (!history?.length) return null;
@@ -142,7 +142,8 @@
 						</div>
 						<div class="text-center">
 							<div class="flex items-center justify-center gap-1.5">
-								<span class="text-lg font-bold tabular-nums" style="color: #22c55e">{evShare}%</span
+								<span class="text-lg font-bold tabular-nums" style="color: #22c55e"
+									>{electricPct}%</span
 								>
 								{#if evSparkline}
 									<svg viewBox="0 0 {evSparkline.w} {evSparkline.h}" class="w-16 h-5 shrink-0">
@@ -157,7 +158,7 @@
 									</svg>
 								{/if}
 							</div>
-							<p class="text-[9px] text-zinc-500 uppercase">EV</p>
+							<p class="text-[9px] text-zinc-500 uppercase">Fully electric</p>
 						</div>
 					</div>
 				</div>
@@ -211,7 +212,9 @@
 							<span class="text-lg font-bold tabular-nums text-white"
 								>{fmtCount(snapshot.funStats.tesla)}</span
 							>
-							<p class="text-[9px] text-zinc-400">Teslas (#3 overall)</p>
+							<p class="text-[9px] text-zinc-400">
+								Teslas{teslaRank ? ` (#${teslaRank} overall)` : ''}
+							</p>
 						</div>
 						<div class="rounded bg-zinc-700/30 px-2 py-1.5 text-center">
 							<span class="text-lg font-bold tabular-nums text-white"

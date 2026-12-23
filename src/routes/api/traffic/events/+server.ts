@@ -43,7 +43,7 @@ async function readEvents(apiKey: string): Promise<Outcome> {
 	const timer = setTimeout(() => deadline.abort(), DEADLINE_MS);
 	try {
 		const { status, body } = await get511(
-			'/traffic/events?format=json',
+			'/traffic/events?format=json&limit=500', // 20 without a limit
 			apiKey,
 			deadline.signal,
 			'traffic/events'

@@ -527,6 +527,9 @@
 				{:else if ready && s.id === 'cost' && cost.lifestyle}
 					<!-- The phone shows the Lifestyle card alone; its height is tested populated (Decision 10). -->
 					<LifestyleCard view={cost.lifestyle} now={$clock} onopen={openLifestyle} />
+					{#await import('./CarsTile.svelte') then { default: CarsTile }}
+						<CarsTile now={$clock} line />
+					{:catch}<!-- The page is still linked from /cost. -->{/await}
 				{:else if !ready && (s.id === 'news' || s.id === 'events')}
 					<p class="v2-muted" data-text-role="meta">Loading…</p>
 				{:else}

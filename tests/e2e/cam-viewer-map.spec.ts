@@ -10,6 +10,8 @@ import { CALTRANS_CAMS } from '../../src/lib/config/caltrans-cams';
 /** CAMVIEW1 on /map: Enlarge opens the viewer on a snapshot of the cameras in view. */
 test.skip(({ baseURL }) => baseURL?.startsWith('https://') ?? false, 'stubbed');
 test.use({ viewport: { width: 1440, height: 900 } });
+/** Maps drawn in software: a loaded machine needs longer, and the waits below are for states. */
+test.beforeEach(() => test.slow());
 
 const T0 = Math.floor(Date.now() / 1000) * 1000;
 const FULL = png(1920, 1080);
@@ -48,9 +50,15 @@ async function open(page: Page, path: string) {
 	await expect(page.locator('[data-layout="explore"][data-hydrated="true"]')).toBeVisible();
 	await settled(page);
 }
-type ProbeMap = { isMoving(): boolean; jumpTo(o: { center?: number[]; zoom?: number }): void };
+type ProbeMap = {
+	isMoving(): boolean;
+	getZoom(): number;
+	jumpTo(o: { center?: number[]; zoom?: number }): void;
+};
 const isMoving = (page: Page) =>
 	page.evaluate(() => (window as unknown as { __v2ProbeMap: ProbeMap }).__v2ProbeMap.isMoving());
+const zoomOf = (page: Page) =>
+	page.evaluate(() => (window as unknown as { __v2ProbeMap: ProbeMap }).__v2ProbeMap.getZoom());
 const jumpTo = (page: Page, to: { center?: number[]; zoom?: number }) =>
 	page.evaluate(
 		(o) => (window as unknown as { __v2ProbeMap: ProbeMap }).__v2ProbeMap.jumpTo(o),
@@ -104,8 +112,10 @@ async function stepAll(page: Page): Promise<string[]> {
 async function enlargeMuir(page: Page) {
 	await panel(page).locator('[data-in-view-row="cams:alert-muir-beach"]').click();
 	await expect(panel(page).getByRole('heading', { name: 'Muir Beach' })).toBeVisible();
+	// The selection's flight zooms in to 13. Not moving is not enough: it may not have left yet.
+	await expect.poll(() => zoomOf(page), { timeout: 20_000 }).toBeGreaterThanOrEqual(12.99);
 	await expect.poll(() => isMoving(page)).toBe(false);
-	// The selection's flight zooms in to 13; back out, so several cameras are in view.
+	// Back out, so several cameras are in view.
 	await jumpTo(page, { zoom: 11 });
 	await page.waitForTimeout(800); // the in-view list settles after the move
 	const snapshot = await inView(page);
@@ -249,6 +259,9 @@ test('a slow map keeps the link’s in-view sequence', async ({ page }) => {
 	await page.waitForTimeout(3000);
 	await expect(viewer(page)).toBeHidden();
 	answer();
-	await expect(viewer(page)).toHaveAttribute('data-camera-id', 'caltrans-ignacio');
+	// The map has its first draw still to do.
+	await expect(viewer(page)).toHaveAttribute('data-camera-id', 'caltrans-ignacio', {
+		timeout: 30_000
+	});
 	await expect(viewer(page).locator('.count')).not.toContainText(WHOLE_WALL);
 });

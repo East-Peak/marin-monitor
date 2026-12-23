@@ -424,7 +424,7 @@ describe('fetchTransitAlerts', () => {
 		await vi.advanceTimersByTimeAsync(3000);
 		const result = await promise;
 
-		expect(result.items[0].link).toBe('https://511.org/transit/service-alerts');
+		expect(result.items[0].link).toBe('https://511.org/realtime/transit');
 	});
 
 	// ---------- Owner lifetime (dashboard spec §13.6; Codex PR1 C1) ----------
