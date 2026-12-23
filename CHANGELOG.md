@@ -9,6 +9,7 @@ All notable changes to Marin Monitor are documented here.
 ### Added — Cars on the home page
 
 - **Cost & Character has a "What Marin drives" card**: the electric share by year and the top makes, filling the empty end of the small cards' last row. The phone gets one line under the household card. Both link to `/cars`.
+- **Phones no longer download the desktop's Cost section**, about 6 KB of the home page's first JS.
 
 ### Fixed — The TV's cars card, and 511
 

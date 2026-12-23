@@ -13,22 +13,12 @@
 	} from '$lib/dashboard/cost';
 	import type { Measured } from '$lib/dashboard/measured';
 	import CardSource from './CardSource.svelte';
+	import CarsTile from './CarsTile.svelte';
 	import ChartReadout from './ChartReadout.svelte';
 	import InflationTile from './InflationTile.svelte';
 	import LifestyleCard from './LifestyleCard.svelte';
 
-	let {
-		view,
-		now,
-		Cars,
-		onopen
-	}: {
-		view: CostView;
-		now: number;
-		/** The cars tile, once its chunk has loaded. */
-		Cars: typeof import('./CarsTile.svelte').default | null;
-		onopen: () => void;
-	} = $props();
+	let { view, now, onopen }: { view: CostView; now: number; onopen: () => void } = $props();
 
 	// Section.svelte mounts this body only while the section is open: mounting is opening (§7).
 	onMount(() => onopen());
@@ -479,7 +469,7 @@
 					</div>
 				{/if}
 			{/each}
-			{#if Cars}<Cars {now} />{/if}
+			<CarsTile {now} />
 		</div>
 	</div>
 </div>
