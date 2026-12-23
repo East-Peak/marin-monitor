@@ -13,6 +13,7 @@
 	} from '$lib/dashboard/cost';
 	import type { Measured } from '$lib/dashboard/measured';
 	import CardSource from './CardSource.svelte';
+	import CarsTile from './CarsTile.svelte';
 	import ChartReadout from './ChartReadout.svelte';
 	import InflationTile from './InflationTile.svelte';
 	import LifestyleCard from './LifestyleCard.svelte';
@@ -468,6 +469,7 @@
 					</div>
 				{/if}
 			{/each}
+			<CarsTile {now} />
 		</div>
 	</div>
 </div>

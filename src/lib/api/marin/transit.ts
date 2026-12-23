@@ -205,7 +205,7 @@ function entityToNewsItem(entity: GtfsAlertEntity, agencyId: string, agencyName:
 	return {
 		id: `511-${agencyId}-${entity.Id}`,
 		title: alertTitle(alert),
-		link: url || `https://511.org/transit/service-alerts`,
+		link: url || `https://511.org/realtime/transit`,
 		timestamp,
 		description: description?.slice(0, 300),
 		source,

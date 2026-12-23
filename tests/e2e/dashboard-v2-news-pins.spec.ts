@@ -247,10 +247,16 @@ test.describe('desktop 1440×900', () => {
 test.describe('phone 390×844', () => {
 	test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 	const sheet = (page: Page) => page.getByRole('region', { name: 'In view' });
+	type FlownMap = {
+		getZoom(): number;
+		isMoving(): boolean;
+		jumpTo(o: { center: [number, number]; zoom: number }): void;
+	};
 
 	test('/map: the same layers; a venue opens its shows, a town’s report its masked address', async ({
 		page
 	}) => {
+		test.slow(); // a software-drawn map and its flight
 		await stub(page, { activity: 0 });
 		await page.goto('/map?probe&layers=shows,blotter#11/37.99/-122.55');
 		await expect(page.locator('[data-layout="explore"][data-hydrated="true"]')).toBeVisible();
@@ -265,6 +271,20 @@ test.describe('phone 390×844', () => {
 		await expect(dialog).toContainText('Osher Marin JCC · venue list');
 		await expect(dialog).toContainText('Shabbat Yoga');
 		await page.keyboard.press('Escape');
+		// The venue's flight takes San Anselmo out of view, and its row with it: once it has landed,
+		// go back to where both are listed.
+		const landed = () =>
+			page.evaluate(() => {
+				const m = (window as unknown as { __v2ProbeMap: FlownMap }).__v2ProbeMap;
+				return m.getZoom() >= 12.99 && !m.isMoving();
+			});
+		await expect.poll(landed, { timeout: 20_000 }).toBe(true);
+		await page.evaluate(() =>
+			(window as unknown as { __v2ProbeMap: FlownMap }).__v2ProbeMap.jumpTo({
+				center: [-122.55, 37.99],
+				zoom: 11
+			})
+		);
 		await sheet(page).locator('[data-in-view-row="blotter:blotter-SO260002627"]').click();
 		await expect(page.getByRole('dialog')).toContainText('Theft · 5XX The Alameda');
 		const town = TOWN_BY_SLUG['san-anselmo'];

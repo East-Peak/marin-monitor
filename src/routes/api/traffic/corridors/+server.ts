@@ -1,7 +1,7 @@
 /**
  * Getting Around's roads (v2 preview): 511's complete traffic event list, filtered to Marin and the
- * routes to SFO and OAK. 511 pages its list (20 by default; /api/traffic/events keeps only that
- * first page). This reads every page, bodies included, inside one deadline, or fails: a partial
+ * routes to SFO and OAK. 511 pages its list (20 by default; /api/traffic/events keeps only its
+ * first page of 500). This reads every page, bodies included, inside one deadline, or fails: a partial
  * list could hide the incident that matters. Records it can't read are counted in `unreadable`.
  */
 import { json } from '@sveltejs/kit';

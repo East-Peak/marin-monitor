@@ -6,6 +6,16 @@ All notable changes to Marin Monitor are documented here.
 
 ## 2026-12-22
 
+### Added — Cars on the home page
+
+- **Cost & Character has a "What Marin drives" card**: the electric share by year and the top makes, filling the empty end of the small cards' last row. The phone gets one line under the household card. Both link to `/cars`.
+- **Phones no longer download the desktop's Cost section**, about 6 KB of the home page's first JS.
+
+### Fixed — The TV's cars card, and 511
+
+- **The TV works out Tesla's rank** (it always said #3; Tesla is #4), and its electric figure is fully electric cars only, as its trend and `/cars` count them.
+- **The TV map reads all of 511's events**, not its first 20. Two links to 511 pages that no longer exist now go to its live transit and traffic pages.
+
 ### Added — Cars: what Marin drives
 
 - **`/cars` shows the DMV's yearly count of Marin vehicles**: electric and hybrid share since 2019, electric share by ZIP code, top makes and model years. It is linked from Cost.

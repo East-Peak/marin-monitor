@@ -37,6 +37,12 @@ describe('GET /api/traffic/events (TRAFFIC1 budget)', () => {
 		expect(fetchMock).toHaveBeenCalledTimes(2);
 	});
 
+	it('asks for the whole list: 511 sends 20 unless told otherwise', async () => {
+		fetchMock.mockImplementation(async () => new Response(LIST));
+		await GET();
+		expect(new URL(String(fetchMock.mock.calls[0][0])).searchParams.get('limit')).toBe('500');
+	});
+
 	it("511's refusal is passed on, uncached, and held 10 minutes", async () => {
 		fetchMock.mockResolvedValue(new Response('', { status: 503 }));
 		const res = await GET();

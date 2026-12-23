@@ -292,7 +292,7 @@ function pointsOf(
 							],
 							paragraphs: [e.where, e.lanes ?? ''].filter(Boolean),
 							empty: '511 gives no location words.',
-							source: { label: 'Open 511 traffic', href: 'https://511.org/traffic' }
+							source: { label: 'Open 511 traffic', href: 'https://511.org/realtime/traffic' }
 						}
 					}
 				];

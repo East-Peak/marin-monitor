@@ -401,8 +401,12 @@ test.describe('phone 390×844, Cost populated', () => {
 			documentLimit: 6420,
 			routes: async (p) => {
 				await p.route('**/api/data/lifestyle', (r) => r.continue());
+				await p.route('**/api/data/driveway', (r) =>
+					r.fulfill({ path: 'tests/e2e/fixtures/driveway.json', contentType: 'application/json' })
+				);
 			},
 			populated: async (p) => {
+				await expect(p.locator('#cost [data-cars-line]')).toContainText('9.6% electric');
 				const c = p.locator('#cost [data-card="lifestyle"]');
 				await expect(c.locator('[data-burn]')).toBeVisible();
 				await expect(c.locator('a[data-line]')).toHaveCount(6);

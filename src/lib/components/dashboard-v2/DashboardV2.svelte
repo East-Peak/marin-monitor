@@ -13,7 +13,6 @@
 	import AdvisoryRow from './AdvisoryRow.svelte';
 	import GettingAround from './GettingAround.svelte';
 	import Outdoors from './Outdoors.svelte';
-	import CostCharacter from './CostCharacter.svelte';
 	import LifestyleCard from './LifestyleCard.svelte';
 	import NewsCivic from './NewsCivic.svelte';
 	import EventsSports from './EventsSports.svelte';
@@ -223,11 +222,28 @@
 			now: $clock
 		})
 	);
+	// Chunks of their own, so the phone never downloads the desktop's Cost and the home page's first
+	// JS stays inside its budget (phone-js-budget).
+	let CostCharacter = $state.raw<typeof import('./CostCharacter.svelte').default | null>(null);
+	let costFailed = $state(false);
+	let CarsTile = $state.raw<typeof import('./CarsTile.svelte').default | null>(null);
+	$effect(() => {
+		if (!desktop) return;
+		void import('./CostCharacter.svelte').then(
+			(m) => (CostCharacter = m.default),
+			() => (costFailed = true)
+		);
+	});
 	function openCost() {
 		for (const id of costDatasetIds(lifestyleOn)) void controller?.ensure(id);
 	}
 	/** The phone's Cost is the Lifestyle card alone: it loads only that read. */
 	function openLifestyle() {
+		// Without it the card is whole, and /cost still links to the cars page.
+		void import('./CarsTile.svelte').then(
+			(m) => (CarsTile = m.default),
+			() => {}
+		);
 		void controller?.ensure(COST_DATASETS.lifestyle.id);
 	}
 	/** Below the map, in page order; Outdoors is rendered on its own (desktop pairs it with Getting Around). */
@@ -523,10 +539,19 @@
 					<EventsSports view={events} now={$clock} onopen={openEvents} />
 				{:else if ready && s.id === 'cost' && desktop}
 					<!-- Cost's content is desktop-only for now: the phone keeps its height budget (§13.3). -->
-					<CostCharacter view={cost} now={$clock} onopen={openCost} />
+					{#if CostCharacter}
+						<CostCharacter view={cost} now={$clock} onopen={openCost} />
+					{:else}
+						<p class="v2-muted" data-text-role="meta">
+							{costFailed
+								? 'Couldn’t load this section. Reload the page to try again.'
+								: 'Loading…'}
+						</p>
+					{/if}
 				{:else if ready && s.id === 'cost' && cost.lifestyle}
 					<!-- The phone shows the Lifestyle card alone; its height is tested populated (Decision 10). -->
 					<LifestyleCard view={cost.lifestyle} now={$clock} onopen={openLifestyle} />
+					{#if CarsTile}<CarsTile now={$clock} line />{/if}
 				{:else if !ready && (s.id === 'news' || s.id === 'events')}
 					<p class="v2-muted" data-text-role="meta">Loading…</p>
 				{:else}
